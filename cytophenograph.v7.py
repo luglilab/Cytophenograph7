@@ -146,7 +146,7 @@ def main():
             # Execute grouping methods
             grouping.groupbycluster()
             grouping.groupbysample()
-            # grouping.generate_balloon_plot()
+            grouping.generate_balloon_plot()
 
             # Initialize Visualization to generate plots and visual analysis
             visualization = Visualization(
