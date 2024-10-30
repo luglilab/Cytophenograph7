@@ -4,6 +4,7 @@ from sklearn.preprocessing import StandardScaler
 import scanpy as sc
 import scanpy.external as sce
 import umap
+import pacmap
 import flowsom as fs
 import pyVIA.core as via
 import anndata as ad
@@ -28,7 +29,7 @@ class Clustering:
 
     def __init__(self, adata, output_folder, method, k_coef, knn, resolution, maxclus, thread, runtime, batchcov, batch,
                  root_user, fnull, path_cycombine,
-                 markertoinclude,marker_array):
+                 markertoinclude, marker_array, dimensionality_reduction="UMAP"):
         """
         Initialize the Clustering class with the given parameters.
 
@@ -45,6 +46,7 @@ class Clustering:
         :param root_user: Root user for VIA clustering.
         :param fnull: File object for null output redirection.
         :param path_cycombine: Path to the R script for batch correction.
+        :param dimensionality_reduction: Method for dimensionality reduction ('UMAP' or 'pacmap').
         """
         self.adata = adata
         self.output_folder = output_folder
@@ -62,6 +64,7 @@ class Clustering:
         self.path_cycombine = path_cycombine
         self.markertoinclude = markertoinclude
         self.marker_array = marker_array
+        self.dimensionality_reduction = dimensionality_reduction
         self.log = LoggerSetup.setup_logging()
 
     sc.settings.verbosity = 0
@@ -90,6 +93,10 @@ class Clustering:
         # Standardize data
         self.adata.X = StandardScaler().fit_transform(self.adata.X)
 
+        # Run dimensionality reduction if specified
+        if self.runtime == 'Full':
+            self._run_dimensionality_reduction()
+
         # Execute clustering based on the specified method
         if self.method.lower() == 'phenograph':
             self._run_phenograph()
@@ -104,6 +111,18 @@ class Clustering:
         self._update_results()
 
         return self.adata
+
+    def _run_dimensionality_reduction(self):
+        """Runs the specified dimensionality reduction method on the data."""
+        if self.dimensionality_reduction.lower() == "umap":
+            self.log.info("Running UMAP dimensionality reduction.")
+            self.adata.obsm['X_umap'] = umap.UMAP().fit_transform(self.adata.X)
+        elif self.dimensionality_reduction.lower() == "pacmap":
+            self.log.info("Running PaCMAP dimensionality reduction.")
+            pacmap_reducer = pacmap.PaCMAP(n_components=2, random_state=42)
+            self.adata.obsm['X_umap'] = pacmap_reducer.fit_transform(self.adata.X)
+        else:
+            raise ValueError(f"Unsupported dimensionality reduction method: {self.dimensionality_reduction}")
 
     def _createdir(self, directory):
         """
@@ -130,7 +149,6 @@ class Clustering:
         self.adata.var['highly_variable'] = False
         self.adata.var.loc[self.markertoinclude, 'highly_variable'] = True
         self.adata = self.adata[:, self.adata.var.highly_variable]
-        #self.adata = self.adata[:, self.markertoinclude]
         self.adata.var['n'] = range(len(self.adata.var))
         data_df = self.adata.to_df()
         data_df['batch'] = self.adata.obs[self.batchcov]
@@ -151,85 +169,39 @@ class Clustering:
 
     def _run_phenograph(self):
         """Executes Phenograph clustering."""
-        if self.runtime == 'Clustering':
-            self.communities, self.graph, self.Q = sce.tl.phenograph(
-                self.adata.X,
-                k=int(self.k_coef),
-                seed=42,
-                clustering_algo="leiden",
-                directed=True,
-                primary_metric="euclidean",
-                q_tol=0.05,
-                prune=False,
-                min_cluster_size=1,
-                n_jobs=int(self.thread)
-            )
-        elif self.runtime == 'Full':
-            if self.log:
-                self.log.info("PART 3")
-                self.log.info("Run Umap")
-            self.adata.obsm['X_umap'] = umap.UMAP().fit_transform(self.adata.X)
-            if self.log:
-                self.log.info("Run Clustering")
-            self.communities, self.graph, self.Q = sce.tl.phenograph(
-                self.adata.X,
-                k = int(self.k_coef),
-                seed = 42,
-                clustering_algo = "leiden",
-                directed = True,
-                primary_metric = "euclidean",
-                q_tol = 0.05,
-                prune = False,
-                min_cluster_size = 1,
-                n_jobs = int(self.thread)
-            )
+        self.log.info("Running Phenograph clustering.")
+        self.communities, self.graph, self.Q = sce.tl.phenograph(
+            self.adata.X,
+            k=int(self.k_coef),
+            seed=42,
+            clustering_algo="leiden",
+            directed=True,
+            primary_metric="euclidean",
+            q_tol=0.05,
+            prune=False,
+            min_cluster_size=1,
+            n_jobs=int(self.thread)
+        )
 
     def _run_flowsom(self):
         """Executes FlowSOM clustering."""
-        if self.runtime == 'Clustering':
-            fsom = fs.FlowSOM(
-                self.adata, cols_to_use=list(range(len(self.adata.var))),
-                xdim=10, ydim=10, n_clusters=self.maxclus, seed=42
-            )
-            self.communities = fsom.metacluster_labels
-        elif self.runtime == 'Full':
-            if self.log:
-                self.log.info("PART 3")
-                self.log.info("Run Umap")
-            self.adata.obsm['X_umap'] = umap.UMAP().fit_transform(self.adata.X)
-            if self.log:
-                self.log.info("Run Clustering")
-            fsom = fs.FlowSOM(
-                self.adata, cols_to_use=list(range(len(self.adata.var))),
-                xdim=10, ydim=10, n_clusters=self.maxclus, seed=42
-            )
-            self.communities = fsom.metacluster_labels
-            self.adata.obs['MetaCluster_Flowsom'] = pd.Categorical(fsom.cluster_labels)
+        self.log.info("Running FlowSOM clustering.")
+        fsom = fs.FlowSOM(
+            self.adata, cols_to_use=list(range(len(self.adata.var))),
+            xdim=10, ydim=10, n_clusters=self.maxclus, seed=42
+        )
+        self.communities = fsom.metacluster_labels
 
     def _run_via(self):
         """Executes VIA clustering."""
-        if self.runtime == 'Clustering':
-            p = via.VIA(
-                self.adata.X, random_seed=42, knn=int(self.knn), root_user=self.root_user,
-                jac_weighted_edges=False, distance='l2',
-                small_pop=10, resolution_parameter=self.resolution, num_threads=int(self.thread)
-            )
-            p.run_VIA()
-            self.communities = p.labels
-        elif self.runtime == 'Full':
-            if self.log:
-                self.log.info("PART 3")
-                self.log.info("Run Umap")
-            self.adata.obsm['X_umap'] = umap.UMAP().fit_transform(self.adata.X)
-            if self.log:
-                self.log.info("Run Clustering")
-            p = via.VIA(
-                self.adata.X, random_seed=42, knn=int(self.knn), root_user=self.root_user,
-                jac_weighted_edges=False, distance='l2',
-                small_pop=10, resolution_parameter=self.resolution, num_threads=int(self.thread)
-            )
-            p.run_VIA()
-            self.communities = p.labels
+        self.log.info("Running VIA clustering.")
+        p = via.VIA(
+            self.adata.X, random_seed=42, knn=int(self.knn), root_user=self.root_user,
+            jac_weighted_edges=False, distance='l2',
+            small_pop=10, resolution_parameter=self.resolution, num_threads=int(self.thread)
+        )
+        p.run_VIA()
+        self.communities = p.labels
 
     def _update_results(self):
         """Updates the AnnData object with clustering results."""
@@ -347,9 +319,3 @@ class Clustering:
             # import traceback
             # print(traceback.format_exc())
             self.log.error(f"Error during SHAP plotting or saving: {e}")
-
-
-
-
-
-

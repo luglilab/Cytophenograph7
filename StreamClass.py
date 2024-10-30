@@ -1355,7 +1355,7 @@ class StreamTrajectory:
             dict_extent[ann] = extent
         return dict_verts, dict_extent
 
-    def cal_stream_polygon_numeric(self,dict_ann, root='S0', preference=None, dist_scale=0.9,
+    def cal_stream_polygon_numeric(self,dict_ann, root='S0', preference=None, dist_scale=0.5,
                                    factor_num_win=10, factor_min_win=2.0, factor_width=2.5,
                                    factor_nrow=200, factor_ncol=400,
                                    log_scale=False, factor_zoomin=100.0):
@@ -2274,7 +2274,7 @@ class StreamTrajectory:
                                     fig_name = f"{self.analysis_name}_{gene}.pdf")
 
 
-    def plot_stream(self, root='S0', color=None, preference=None, dist_scale=0.5,
+    def plot_stream(self, root='S0', color=None, preference=None, dist_scale=0.3,
                     factor_num_win=10, factor_min_win=2.0, factor_width=2.5, factor_nrow=200, factor_ncol=400,
                     log_scale=False, factor_zoomin=100.0,
                     fig_legend_order=None, fig_legend_ncol=1,
@@ -2448,7 +2448,7 @@ class StreamTrajectory:
             plt.savefig(file_path_S, pad_inches = 1, bbox_inches = 'tight', dpi = 100)
             plt.close(fig)
 
-    def plot_flat_tree(self, root='S0', color=None, dist_scale=0.5,
+    def plot_flat_tree(self, root='S0', color=None, dist_scale=0.3,
                        fig_legend_order=None, fig_legend_ncol=1, fig_ncol=3,
                        vmin=None, vmax=None, fig_path=None, fig_name=None,
                        pad=1.08, w_pad=None, h_pad=None,
@@ -2594,7 +2594,7 @@ class StreamTrajectory:
         plt.savefig(os.path.join(fig_path, fig_name), pad_inches = 1, bbox_inches = 'tight', dpi = 100)
         plt.close(fig)
 
-    def plot_stream_sc(self, root='S0', color=None, dist_scale=0.5, dist_pctl=95,
+    def plot_stream_sc(self, root='S0', color=None, dist_scale=0.3, dist_pctl=95,
                        fig_legend_ncol=1, fig_legend_order=None,
                        vmin=None, vmax=None, alpha=0.8, dot_size=20,fig_name=None,
                        pad=1.08, w_pad=None, h_pad=None, fig_path=None):
