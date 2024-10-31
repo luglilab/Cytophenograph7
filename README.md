@@ -32,7 +32,7 @@ Tested on Debian GNU/Linux server
 
 **Strategy 1 : Use YML file to clone environment** 
 ```python
-conda env create -n Cytophenograph6 -f ./Cytophenograph/environment_cytophenograph6_linux.yml
+conda env create -n Cytophenograph7 -f ./Cytophenograph/environment_cytophenograph7_linux.yml
 conda activate Cytophenograph6
 pip install -e ./Cytophenograph/FlowSOM_LugliLab
 pip install phenograph==1.5.7
@@ -42,8 +42,8 @@ pip install phenograph==1.5.7
 conda config --add channels conda-forge
 conda config --add channels bioconda
 conda config --add channels bpteague
-conda create --name Cytophenograph6 python=3.9  r-base hnswlib
-conda activate Cytophenograph6
+conda create --name Cytophenograph7 python=3.11  r-base hnswlib
+conda activate Cytophenograph7
 pip install pyVIA
 conda install -c bioconda scanorama -y
 conda install -c conda-forge datashader -y
@@ -112,7 +112,7 @@ python cytophenograph.v6.py -i /data/Example_One_Inputs/CSVFiles/ -o /data/outpu
 
 
 ```python
-python ./Cytophenograph/cytophenograph.v6.py --help
+python ./Cytophenograph/cytophenograph.v7.py --help
 ```
 
 
@@ -121,9 +121,17 @@ python ./Cytophenograph/cytophenograph.v6.py --help
 abs_path=$(pwd)
 mkdir -p $abs_path/Cytophenograph/output_test
 # Run Phenograph
-python ./Cytophenograph/cytophenograph.v6.py -i $abs_path/Cytophenograph/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph/output_test/ -k 60 -m $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c Phenograph
+python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c Phenograph --dimensionality_reduction UMAP 
+
+python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c Phenograph --dimensionality_reduction PaCMAP
+
+python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c Phenograph --dimensionality_reduction PaCMAP -T -y 10 -b -e Condition 
 # Run VIA
-python ./Cytophenograph/cytophenograph.v6.py -i $abs_path/Cytophenograph/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph/output_test/ -w 30 -z 1.0 -m $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c VIA
+python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c VIA --dimensionality_reduction UMAP 
+
+python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c VIA --dimensionality_reduction PaCMAP --remove_outliers True 
+
+python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c VIA --dimensionality_reduction PaCMAP --remove_outliers True  -y 10 -b -e Condition 
 # Run Flowsom
 python ./Cytophenograph/cytophenograph.v6.py -i $abs_path/Cytophenograph/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph/output_test/ -x 5 -y 31 -m $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/marker.txt  -n Test -t 10 -p $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c FlowSOM
 

@@ -3,9 +3,7 @@ import numpy as np
 import scanpy as sc
 import os
 import matplotlib.pyplot as plt
-from matplotlib.colors import ListedColormap
 from sklearn.preprocessing import MinMaxScaler
-from seaborn import color_palette
 import seaborn as sns
 from scipy.cluster.hierarchy import dendrogram, linkage
 from LogClass import LoggerSetup
@@ -244,7 +242,7 @@ class Visualization:
                 stacked=True,
                 legend=False,
                 ax=ax1,
-                color=self.palette, linewidth=2)
+                color=self.palette, linewidth=0.5)
             ax1.set_xlabel("Percentage Frequency")
             ax1.set_ylabel("Cluster")
             ax1.grid(False)
@@ -266,7 +264,7 @@ class Visualization:
                         legend=False,
                         color=self.palette,
                         ax=ax3,
-                        fontsize=5, linewidth=2)
+                        fontsize=5, linewidth=0.5)
                     ax3.set_xlabel("Cluster Percentage Frequency")
                     ax3.set_ylabel(_)
                     ax3.grid(False)
@@ -280,7 +278,7 @@ class Visualization:
             ax2 = self.adata.obs.groupby("pheno_leiden")["Sample"].value_counts(
                 normalize=False).unstack().plot.barh(
                 stacked=True,
-                legend=False, ax=ax2, color=self.palette, linewidth=5)
+                legend=False, ax=ax2, color=self.palette, linewidth=0.5)
             ax2.set_xlabel("Relative Frequency")
             ax2.set_ylabel("Cluster")
             ax2.grid(False)
@@ -340,7 +338,7 @@ class Visualization:
                 dendrogram(Z, get_leaves = True, orientation = 'left', labels = df.index,
                            color_threshold = 0, above_threshold_color = 'k', ax = ax1)
                 df.loc[dn['ivl']].plot.barh(stacked = True, ax = ax2, color = self.palette, legend = False,
-                                            linewidth=1)
+                                            linewidth=0.5)
 
                 # Set axis labels and appearance
                 ax1.set(yticklabels = [], xticklabels = [])
@@ -361,7 +359,7 @@ class Visualization:
                          verticalalignment = 'center', fontsize = 12, transform = ax2.transAxes)
 
             # Save the figure
-            fig.savefig(f"{self.FREQUENCY_folder}/SampleFrequency_{group_col}_Clusterized.pdf",
+            fig.savefig(f"{self.FREQUENCY_folder}/SampleFrequency_{group_col}_Clustered.pdf",
                         dpi = self.dpi, bbox_inches = 'tight', format = "pdf")
 
     def plot_cell_clusters(self):

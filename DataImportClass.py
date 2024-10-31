@@ -5,17 +5,22 @@ import pandas as pd
 import anndata
 import scanpy as sc
 import fcsy
+import numpy as np
+from scipy.stats import zscore
 import warnings
 from fcsy import DataFrame
 from LogClass import LoggerSetup
+
 warnings.filterwarnings("ignore")
+
 
 class DataImporter:
     """
     A class responsible for importing and preparing data for analysis.
     """
 
-    def __init__(self, input_folder, info_file, marker_list, filetype, cellnumber, downsampling):
+    def __init__(self, input_folder, info_file, marker_list, filetype, cellnumber, downsampling, remove_outliers=False,
+                 outlier_threshold=3.0,scaling=False):
         """
         Initialize the DataImporter class with the given parameters.
 
@@ -25,6 +30,8 @@ class DataImporter:
         :param filetype: Type of input files (CSV or FCS).
         :param cellnumber: Number of cells for downsampling.
         :param downsampling: Downsampling method (All, Balanced, Fixed).
+        :param remove_outliers: Flag to control outlier removal.
+        :param outlier_threshold: Threshold for outlier detection.
         """
         self.input_folder = input_folder
         self.info_file = info_file
@@ -32,12 +39,14 @@ class DataImporter:
         self.filetype = filetype
         self.cellnumber = cellnumber
         self.downsampling = downsampling
+        self.remove_outliers = remove_outliers
+        self.outlier_threshold = outlier_threshold
         self.anndata_list = []  # List to hold AnnData objects for each file
         self.cleaning = {}  # Dictionary to hold cleaning statistics
+        self.scaling = scaling
         # Set up logging
         self.log = LoggerSetup.setup_logging()
         sc.settings.verbosity = 0
-
 
     def read_info_file(self):
         """
@@ -54,10 +63,8 @@ class DataImporter:
 
         :return: List of file paths.
         """
-        # Change the current directory to the input folder
         os.chdir(self.input_folder)
 
-        # Find all files with the specified filetype in the input folder
         if self.filetype == "CSV":
             all_files = glob.glob(os.path.join(self.input_folder, "*.csv"))
         else:
@@ -87,14 +94,10 @@ class DataImporter:
         if all([len(pandas_df_list[0].columns.intersection(df.columns)) == pandas_df_list[0].shape[1]
                 for df in pandas_df_list]):
             try:
-                # Iterate through each DataFrame and create AnnData objects
                 for df in pandas_df_list:
-                    # Extract sample name from index
                     sample_name = df.index[0].rsplit('_', 1)[0]
 
-                    # Check if the sample name is in the info file
                     if sample_name in info_file["Sample"].tolist():
-                        # Create AnnData object for each DataFrame
                         ann_tmp = anndata.AnnData(df)
                         ann_tmp.obs['Sample'] = sample_name
                         ann_tmp.obs['Cell_type'] = self._get_obs_value(info_file, 'Cell_type', sample_name)
@@ -104,22 +107,22 @@ class DataImporter:
                         ann_tmp.obs['Condition'] = self._get_obs_value(info_file, 'Condition', sample_name)
                         ann_tmp.obs['Count'] = self._get_obs_value(info_file, 'Count', sample_name)
 
-                        # Append AnnData object to the list
                         self.anndata_list.append(ann_tmp)
                     else:
                         self.log.error(f"Error, the file {sample_name} is not in the Sample column of the Info File.")
                         sys.exit(1)
 
-                # Concatenate all AnnData objects into one
                 if len(self.anndata_list) == 1:
                     self.adata = self.anndata_list[0]
                 else:
                     self.adata = self.anndata_list[0].concatenate(self.anndata_list[1:], index_unique=None)
 
-                # Set raw values and var names
-
-                self.adata.layers['raw_value'] =  self.adata.X
+                self.adata.layers['raw_value'] = self.adata.X
                 self.adata.var_names = [name.split(":: ")[-1] for name in self.adata.var_names]
+
+                # Apply arcsinh scaling if the scaling flag is set
+                if self.scaling:
+                    self.apply_scaling()
 
             except (ValueError, Exception) as e:
                 self.log.error(f"Error. Please check the Info File Header or Data Files Header. Details: {e}")
@@ -129,34 +132,53 @@ class DataImporter:
                 "Error. Columns mismatch between data files. Please check the Info File Header or Data Files Header.")
             sys.exit(1)
 
-        # Perform downsampling if the method is 'Fixed' and cellnumber is less than total cells
+        # Perform outlier removal if the flag is set to True
+        if self.remove_outliers:
+            self.log.info("Outlier removal is enabled. Performing outlier detection and removal.")
+            self.adata = self.remove_outliers_method(self.adata, threshold=self.outlier_threshold)
+
+        # Update cleaning statistics after outlier removal
+        self.cleaning.update({"After Outlier Removal": self.adata.shape[0]})
+
         if self.downsampling == "Fixed" and self.cellnumber < self.adata.shape[0]:
             sc.pp.subsample(self.adata, n_obs=self.cellnumber, random_state=42)
 
-        # Update cleaning statistics
         self.cleaning.update({"Before QC": self.adata.shape[0]})
-
-        # Filter out rows with zero values across all columns
         self.adata = self.adata[(self.adata.X > 0).all(axis=1)]
         self.log.info(f"{self.adata.shape[0]} cells undergo clustering analysis")
 
-        # Update layers and raw data
-        # self.adata.layers['raw_value'] = self.adata.X
         self.adata.raw = self.adata
         return self.adata
 
-    def _get_obs_value(self, info_file, column, sample_name):
+    def apply_scaling(self):
         """
-        Retrieve the observation value from the info file for a given column and sample name.
+        Apply arcsinh scaling on intensity values in adata and save in self.adata.X.
+        """
+        self.log.info("Applying arcsinh scaling on intensity values.")
+        self.adata.X = np.arcsinh(self.adata.X)
 
-        :param info_file: DataFrame containing the info file data.
-        :param column: Column name to retrieve the value from.
-        :param sample_name: Sample name to use for filtering.
-        :return: Retrieved value.
+    def remove_outliers_method(self, adata, threshold=3.0, method='zscore'):
         """
-        # Extract the value from the specified column for the given sample name
-        value = info_file[column].loc[info_file['Sample'] == sample_name]
-        return ''.join(e for e in value.to_string().split()[-1] if e.isalnum())
+        Detect and remove outliers from intensity values in adata.
+
+        :param adata: AnnData object with biexponentially transformed intensity values.
+        :param threshold: Threshold for outlier detection, default 3 for z-score.
+        :param method: Method for outlier detection ('zscore' or 'iqr').
+
+        :return: AnnData object with outliers removed.
+        """
+        if method == 'zscore':
+            z_scores = np.abs(zscore(adata.X, axis=0))
+            mask = (z_scores < threshold).all(axis=1)
+        elif method == 'iqr':
+            Q1 = np.percentile(adata.X, 25, axis=0)
+            Q3 = np.percentile(adata.X, 75, axis=0)
+            IQR = Q3 - Q1
+            mask = ((adata.X >= (Q1 - 1.5 * IQR)) & (adata.X <= (Q3 + 1.5 * IQR))).all(axis=1)
+        else:
+            raise ValueError("Method should be 'zscore' or 'iqr'.")
+
+        return adata[mask, :]
 
     def loadmarkers(self):
         """
@@ -199,57 +221,34 @@ class DataImporter:
         self.markertoinclude = [i for i in self.marker if i not in self.marker_array]
         return self.markertoinclude
 
-    def create_df(self, path_csv_file):
-        """
-        Create a dataframe from a CSV file.
+    def _get_obs_value(self, info_file, column, sample_name):
+        value = info_file[column].loc[info_file['Sample'] == sample_name]
+        return ''.join(e for e in value.to_string().split()[-1] if e.isalnum())
 
-        :param path_csv_file: Path to the CSV file.
-        :return: DataFrame created from the CSV file.
-        """
+    def create_df(self, path_csv_file):
         df = pd.read_csv(path_csv_file, header=0)
 
-        # Perform balanced downsampling if necessary
         if self.downsampling == "Balanced" and self.cellnumber < df.shape[0]:
             df = df.sample(n=int(self.cellnumber), random_state=42, ignore_index=True)
 
-        # Set the DataFrame index to the generated barcode
         df.index = self._generate_barcode(df, path_csv_file)
         return df
 
     def read_fcs(self, path_fcs_file):
-        """
-        Read an FCS file and convert it into a pandas DataFrame.
-
-        :param path_fcs_file: Path to the FCS file.
-        :return: DataFrame created from the FCS file.
-        """
         df = DataFrame.from_fcs(path_fcs_file, channel_type='multi')
 
-        # Clean and adjust DataFrame column names
         df.columns = df.columns.map(' :: '.join)
         df.columns = df.columns.str.replace('[\",\']', '')
         df.columns = df.columns.str.rstrip(': ')
 
-        # Perform balanced downsampling if necessary
         if self.downsampling == "Balanced" and self.cellnumber < df.shape[0]:
             df = df.sample(n=int(self.cellnumber), random_state=42, ignore_index=True)
 
-        # Set the DataFrame index to the generated barcode
         df.index = self._generate_barcode(df, path_fcs_file)
         return df
 
     def _generate_barcode(self, df, file_path):
-        """
-        Generate a unique barcode for each row in the DataFrame based on the file name.
-
-        :param df: DataFrame for which barcodes are to be generated.
-        :param file_path: File path to extract the base name for the barcode.
-        :return: List of generated barcodes.
-        """
-        # Extract base name from file path
         base_name = os.path.basename(file_path).split(".")[0]
-
-        # Generate a unique barcode for each row in the DataFrame
         return [f"{base_name}_{i}" for i in range(1, df.shape[0] + 1)]
 
     def generate_combination_obs(self):
@@ -293,4 +292,3 @@ class DataImporter:
         self.log.info("New combination columns created in obs for all valid 2- and 3-feature combinations.")
 
         return col_list
-

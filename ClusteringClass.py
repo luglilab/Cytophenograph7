@@ -292,30 +292,39 @@ class Clustering:
             self.log.info("Generating and saving SHAP summary plot.")
 
             # Let SHAP manage colors automatically
-            shap.summary_plot(shap_values, X_test, feature_names=self.adata.var_names, show=False)
+            # shap.summary_plot(shap_values, X_test, feature_names=self.adata.var_names, show=False)
 
+            # Generate a Seaborn color palette
+            num_clusters = len(self.adata.obs["pheno_leiden"].unique())
+            husl_palette = sns.color_palette("husl", num_clusters)
+
+            # Convert the Seaborn palette to a Matplotlib ListedColormap
+            cmap = ListedColormap(husl_palette)
+            shap.summary_plot(shap_values, X_test, plot_type="bar", color=cmap, feature_names=self.adata.var_names,
+                              max_display=len(self.adata.var.index),
+                              class_names=list(range(len(self.adata.obs["pheno_leiden"].unique()))),
+                              show=False)
             # Set facecolor to white, remove grid, and save as PDF
             plt.gcf().set_facecolor('white')
             plt.gca().grid(False)  # Remove the grey grid
             plt.savefig(f"{self._folder}/shap_summary_all_clusters.pdf", format='pdf', facecolor='white')
             plt.close()
 
-            # Optionally, save SHAP summary plots per class/cluster with cluster names
+            # Save SHAP summary plots for individual clusters
             self.log.info("Saving SHAP plots for individual clusters.")
-            for i, cluster in enumerate(np.unique(y_test)):
-                cluster_label = f"Cluster_{i + 1}"  # Replace class labels with Cluster 1 to N
+            unique_clusters = np.unique(y_test)
+            for i, cluster in enumerate(unique_clusters):
+                cluster_label = f"Cluster_{cluster}"  # Use actual cluster number
                 shap.summary_plot(shap_values[i], X_test, feature_names=self.adata.var_names, show=False)
 
                 # Set facecolor to white, remove grid, and save as PDF
                 plt.gcf().set_facecolor('white')
                 plt.gca().grid(False)  # Remove the grey grid
-                plt.title(cluster_label)  # Update the title to use 'Cluster X'
+                plt.title(cluster_label)  # Update the title to reflect the actual cluster number
                 plt.savefig(f"{self._folder}/shap_summary_{cluster_label}.pdf", format='pdf', facecolor='white')
                 plt.close()
 
             self.log.info("SHAP explainability completed and plots saved.")
 
         except Exception as e:
-            # import traceback
-            # print(traceback.format_exc())
             self.log.error(f"Error during SHAP plotting or saving: {e}")

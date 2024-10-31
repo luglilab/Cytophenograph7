@@ -11,6 +11,7 @@ from LogClass import LoggerSetup  # Correct import from ClassLog
 from StreamClass import StreamTrajectory
 import traceback
 
+
 def parse_arguments():
     """
     Parse command line arguments.
@@ -22,7 +23,7 @@ def parse_arguments():
         version='7.0'
     )
     parser.add_option('-a', action="store_true", dest="arcsin", default=False,
-                      help='Perform arcsinh transformation on data.')
+                      help='Perform arcsinh scaling on data.')
     parser.add_option('-b', action="store_true", dest="batch_bool", default=False,
                       help='Perform batch correction with cyCombine.')
     parser.add_option('-c', type='choice', choices=['Phenograph', 'VIA', 'FlowSOM'], dest="clustering",
@@ -65,6 +66,9 @@ def parse_arguments():
                       help='Dimensionality reduction method: [UMAP, PaCMAP]. Default: UMAP')
     parser.add_option('-T', action="store_true", dest="trajectory_analysis", default=False,
                       help="Perform trajectory analysis using StreamTrajectory. Default: False.")
+    parser.add_option('--remove_outliers', action="store_true", dest="remove_outliers", default=False,
+                      help="Remove outliers from data. Default: False.")  # Add this line
+
     return parser.parse_args()
 
 
@@ -84,7 +88,10 @@ def main():
             marker_list=options.markerlist,
             filetype=options.fileformat,
             cellnumber=options.cellnumber,
-            downsampling=options.downsampling
+            downsampling=options.downsampling,
+            remove_outliers=options.remove_outliers,
+            outlier_threshold=3.0,
+            scaling=options.arcsin
         )
 
         # Data preparation steps

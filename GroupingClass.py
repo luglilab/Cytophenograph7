@@ -88,50 +88,28 @@ class Grouping:
             sample_data = self.tmp.loc[self.tmp.index == filename]
             self.export_data(sample_data, sample_output_path, f"{filename}_{self.analysis_name}")
 
-    def _generate_cluster_frequency_and_count(self, unique_clusters):
-        df_absolute = pd.DataFrame(index=range(min(unique_clusters), max(unique_clusters) + 1))
-        df_relative = pd.DataFrame(index=df_absolute.index)
-        self.listfeature.append('Sample')
-        for feature in self.listfeature:
-            if feature in self.adata.obs.columns:
-                df_feature_absolute = pd.DataFrame(index=range(min(unique_clusters), max(unique_clusters) + 1))
-                df_feature_relative = pd.DataFrame(index=df_feature_absolute.index)
-
-                abs_counts = (
-                    self.adata.obs.groupby('cluster')[feature]
-                    .value_counts()
-                    .reset_index(name='count')
-                    .pivot(index='cluster', columns=feature, values='count')
-                )
-
-                rel_counts = abs_counts.div(abs_counts.sum(axis=1), axis=0) * 100
-                abs_counts = abs_counts.reindex(df_feature_absolute.index, fill_value=0)
-                rel_counts = rel_counts.reindex(df_feature_relative.index, fill_value=0)
-
-                df_feature_absolute = abs_counts
-                df_feature_relative = rel_counts
-                df_feature_absolute.index.name = 'Cluster'
-                df_feature_relative.index.name = 'Cluster'
-
-                feature_frequency_path = os.path.join(self.output_folder, f"ClusterFrequency{self.tool}", feature)
-                self.createdir(feature_frequency_path)
-                df_feature_relative.to_csv(os.path.join(feature_frequency_path, f"{feature}_TotalPercentage.csv"))
-                df_feature_absolute.to_csv(os.path.join(feature_frequency_path, f"{feature}_TotalCounts.csv"))
-
     def generate_balloon_plot(self):
         """
-
+        Generates a balloon plot of features if the number of features is > 1 and < 20.
         """
+        # Check if the number of features meets the criteria
+        if not (1 < len(self.listfeature) < 20):
+            self.log.info(
+                "Skipping balloon plot generation as the number of features is not within the required range (1 < features < 20).")
+            return  # Exit the function if the condition is not met
+
         self.log.info("Generating and saving balloon plot Feature.")
         self._folder = "/".join([self.output_folder, "Dotplot"])
         self.createdir(self._folder)
         sns.set_style(style='white')
         self.listfeature.append('cluster')
+
         for feature in self.listfeature:
             if self.adata.obs[feature].nunique() > 1:
                 cluster_col = feature
                 # Extracting the data for the specified layer and cluster column
-                data = pd.DataFrame(self.adata.layers['raw_value'], columns=self.adata.var_names, index=self.adata.obs_names)
+                data = pd.DataFrame(self.adata.layers['raw_value'], columns=self.adata.var_names,
+                                    index=self.adata.obs_names)
                 clusters = self.adata.obs[cluster_col]
 
                 # Aggregating the data by cluster, calculating the median for each cluster
@@ -161,7 +139,8 @@ class Grouping:
 
                 # Row dendrogram (left side)
                 ax_row_dendro = fig.add_subplot(gs[1, 0])
-                dendrogram(row_linkage, orientation='left', ax=ax_row_dendro, color_threshold=0, above_threshold_color='black')
+                dendrogram(row_linkage, orientation='left', ax=ax_row_dendro, color_threshold=0,
+                           above_threshold_color='black')
                 ax_row_dendro.axis('off')
 
                 # Balloon plot with clustered axes
@@ -203,7 +182,8 @@ class Grouping:
                 norm = plt.Normalize(vmin=plot_data['Value'].min(), vmax=plot_data['Value'].max())
                 sm = plt.cm.ScalarMappable(cmap="Blues", norm=norm)
                 sm.set_array([])  # empty array for colorbar scaling
-                fig.colorbar(sm, ax=ax, label='MFI Value', orientation='vertical', fraction=0.03, pad=0.02)  # Smaller color bar
+                fig.colorbar(sm, ax=ax, label='MFI Value', orientation='vertical', fraction=0.03,
+                             pad=0.02)  # Smaller color bar
 
                 # Add a custom legend for dot sizes (Frequency) without a border
                 for size in [0.1, 0.3, 0.5, 0.8]:  # Example frequencies
@@ -216,3 +196,73 @@ class Grouping:
                 plt.tight_layout()
                 plt.savefig(plot_path, format='pdf')  # Save plot as PDF
                 plt.close()
+
+    def _generate_cluster_frequency_and_count(self, unique_clusters):
+        """
+            Generates and exports frequency and count data for specified features across clusters.
+
+            This method calculates absolute and relative frequencies of observations within clusters
+            for each feature in `self.listfeature`, provided the feature has more than one unique value.
+            Results are saved as CSV files within a directory structure that categorizes data by feature
+            and stores both the absolute counts and percentages.
+
+            Parameters
+            ----------
+            unique_clusters : list or array-like
+                A list or array containing the unique cluster identifiers to be analyzed. Used to define
+                the range of clusters for indexing the output dataframes.
+
+            Workflow
+            --------
+            1. Initialize empty dataframes `df_absolute` and `df_relative` to store the results.
+            2. Iterate through `self.listfeature` (appending 'Sample' to the list for consistency).
+            3. For each feature:
+               - If it exists in `self.adata.obs` and has more than one unique value:
+                 a. Compute absolute and relative counts of observations per cluster.
+                 b. Reindex results to match the full range of clusters.
+                 c. Create a directory structure for storing the results, organized by feature.
+                 d. Save `TotalCounts.csv` (absolute frequencies) and `TotalPercentage.csv` (relative frequencies)
+                    within the created directory.
+
+            Output
+            ------
+            CSV files in the following structure:
+                - ClusterFrequency[Tool]/[Feature]/[Feature]_TotalCounts.csv
+                - ClusterFrequency[Tool]/[Feature]/[Feature]_TotalPercentage.csv
+
+            Notes
+            -----
+            - Absolute counts are calculated by counting occurrences of each feature value within each cluster.
+            - Relative frequencies are computed as percentages of total counts within each cluster.
+            - The feature dataframes are aligned to the range of clusters for consistency.
+
+            """
+        df_absolute = pd.DataFrame(index=range(min(unique_clusters), max(unique_clusters) + 1))
+        df_relative = pd.DataFrame(index=df_absolute.index)
+        self.listfeature.append('Sample')
+        for feature in self.listfeature:
+            # Check if feature is in adata.obs columns and has more than one unique value
+            if feature in self.adata.obs.columns and self.adata.obs[feature].nunique() > 1:
+                df_feature_absolute = pd.DataFrame(index=range(min(unique_clusters), max(unique_clusters) + 1))
+                df_feature_relative = pd.DataFrame(index=df_feature_absolute.index)
+
+                abs_counts = (
+                    self.adata.obs.groupby('cluster')[feature]
+                    .value_counts()
+                    .reset_index(name='count')
+                    .pivot(index='cluster', columns=feature, values='count')
+                )
+
+                rel_counts = abs_counts.div(abs_counts.sum(axis=1), axis=0) * 100
+                abs_counts = abs_counts.reindex(df_feature_absolute.index, fill_value=0)
+                rel_counts = rel_counts.reindex(df_feature_relative.index, fill_value=0)
+
+                df_feature_absolute = abs_counts
+                df_feature_relative = rel_counts
+                df_feature_absolute.index.name = 'Cluster'
+                df_feature_relative.index.name = 'Cluster'
+
+                feature_frequency_path = os.path.join(self.output_folder, f"ClusterFrequency{self.tool}", feature)
+                self.createdir(feature_frequency_path)
+                df_feature_relative.to_csv(os.path.join(feature_frequency_path, f"{feature}_TotalPercentage.csv"))
+                df_feature_absolute.to_csv(os.path.join(feature_frequency_path, f"{feature}_TotalCounts.csv"))
