@@ -61,7 +61,7 @@ def parse_arguments():
                       help='Resolution for VIA clustering. Range: 0.2-1.5. Default: 1.0')
     parser.add_option('-j', action="store_true", dest="transformation", default=False,
                       help='Apply transformation to the data. Default: False')
-    parser.add_option('--dimensionality_reduction', type='choice', choices=['UMAP', 'PaCMAP'],
+    parser.add_option('--dimensionality_reduction', type='choice', choices=['UMAP', 'PACMAP'],
                       dest="dimensionality_reduction", default="UMAP",
                       help='Dimensionality reduction method: [UMAP, PaCMAP]. Default: UMAP')
     parser.add_option('-T', action="store_true", dest="trajectory_analysis", default=False,
@@ -149,16 +149,22 @@ def main():
                 tool=options.clustering,
                 runtime=options.runtime,
                 analysis_name=options.analysis_name,
-                feattoplot=DictInfo["featuresplotted"]
+                feattoplot=DictInfo["featuresplotted"],
+                dimensionality_reduction=options.dimensionality_reduction
             )
             visualization.generation_concatenate()
-            visualization.plot_umap()
+            if options.dimensionality_reduction == "UMAP":
+                visualization.plot_umap()
+            else:
+                visualization.plot_pacmap()
             visualization.plot_frequency()
             visualization.plot_frequency_ptz()
             visualization.plot_cell_clusters()
             visualization.plot_cell_obs()
             visualization.matrixplot()
             visualization.plot_pca()
+            if options.dimensionality_reduction == "PACMAP":
+                visualization.remove_string_from_pdf_names()
 
             # Perform trajectory analysis if specified
             if options.trajectory_analysis:

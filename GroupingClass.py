@@ -90,7 +90,7 @@ class Grouping:
 
     def generate_balloon_plot(self):
         """
-        Generates a balloon plot of features if the number of features is > 1 and < 20.
+        Generates a balloon plot of features with hierarchical clustering if the number of features is > 1 and < 20.
         """
         # Check if the number of features meets the criteria
         if not (1 < len(self.listfeature) < 20):
@@ -115,10 +115,11 @@ class Grouping:
                 # Aggregating the data by cluster, calculating the median for each cluster
                 cluster_data = data.groupby(clusters).median()
 
-                # Normalizing frequency data
+                # Normalizing frequency data for bubble sizes
                 freq_data = cluster_data / 10
                 freq_data = freq_data.stack().reset_index()
                 freq_data.columns = ['Cluster', 'Markers', 'Frequency']
+
                 # Get MFI values separately to merge with frequency data
                 mfi_data = cluster_data.stack().reset_index()
                 mfi_data.columns = ['Cluster', 'Markers', 'Value']
@@ -126,14 +127,12 @@ class Grouping:
                 # Merge MFI values into frequency data for plotting
                 plot_data = freq_data.merge(mfi_data, on=['Cluster', 'Markers'])
 
-                # Apply hierarchical clustering with Ward's method (ward.D2)
-                row_linkage = linkage(cluster_data, method='ward')  # Row clustering
-
-                # Reorder rows and columns based on hierarchical clustering
+                # Apply hierarchical clustering with Ward's method
+                row_linkage = linkage(cluster_data, method='ward')
                 ordered_row_idx = leaves_list(row_linkage)
                 ordered_data = cluster_data.iloc[ordered_row_idx, :]
 
-                # Set up a grid with space for the row dendrogram and the main plot
+                # Set up a grid for the row dendrogram and main balloon plot
                 fig = plt.figure(figsize=(15, 15))
                 gs = GridSpec(3, 3, width_ratios=[0.2, 0.8, 0.05], height_ratios=[0.2, 0.8, 0.05])
 
@@ -150,8 +149,8 @@ class Grouping:
                 # Scatter plot for balloons with clustered and reordered axes
                 scatter = sns.scatterplot(
                     data=plot_data,
-                    x='Markers',  # 'Feature' on x-axis
-                    y='Cluster',  # 'Cluster' on y-axis
+                    x='Markers',  # Features on x-axis
+                    y='Cluster',  # Clusters on y-axis
                     size='Frequency',
                     sizes=(20, 300),  # Adjust sizes for better visualization
                     hue='Value',
@@ -182,8 +181,7 @@ class Grouping:
                 norm = plt.Normalize(vmin=plot_data['Value'].min(), vmax=plot_data['Value'].max())
                 sm = plt.cm.ScalarMappable(cmap="Blues", norm=norm)
                 sm.set_array([])  # empty array for colorbar scaling
-                fig.colorbar(sm, ax=ax, label='MFI Value', orientation='vertical', fraction=0.03,
-                             pad=0.02)  # Smaller color bar
+                fig.colorbar(sm, ax=ax, label='MFI Value', orientation='vertical', fraction=0.03, pad=0.02)
 
                 # Add a custom legend for dot sizes (Frequency) without a border
                 for size in [0.1, 0.3, 0.5, 0.8]:  # Example frequencies
@@ -191,11 +189,119 @@ class Grouping:
                 ax.legend(title="Dot Size (Frequency)", loc="upper left", bbox_to_anchor=(0.95, 1), frameon=False)
 
                 plt.tight_layout()
-                # Adjust layout and save the plot as PDF in the new folder
+                # Save the plot as PDF in the specified folder
                 plot_path = "/".join([self._folder, f"BalloonPlot_{feature}.pdf"])
-                plt.tight_layout()
-                plt.savefig(plot_path, format='pdf')  # Save plot as PDF
+                plt.savefig(plot_path, format='pdf')
                 plt.close()
+
+    # def generate_balloon_plot(self):
+    #     """
+    #     Generates a balloon plot of features if the number of features is > 1 and < 20.
+    #     """
+    #     # Check if the number of features meets the criteria
+    #     if not (1 < len(self.listfeature) < 20):
+    #         self.log.info(
+    #             "Skipping balloon plot generation as the number of features is not within the required range (1 < features < 20).")
+    #         return  # Exit the function if the condition is not met
+    #
+    #     self.log.info("Generating and saving balloon plot Feature.")
+    #     self._folder = "/".join([self.output_folder, "Dotplot"])
+    #     self.createdir(self._folder)
+    #     sns.set_style(style='white')
+    #     self.listfeature.append('cluster')
+    #
+    #     for feature in self.listfeature:
+    #         if self.adata.obs[feature].nunique() > 1:
+    #             cluster_col = feature
+    #             # Extracting the data for the specified layer and cluster column
+    #             data = pd.DataFrame(self.adata.layers['raw_value'], columns=self.adata.var_names,
+    #                                 index=self.adata.obs_names)
+    #             clusters = self.adata.obs[cluster_col]
+    #
+    #             # Aggregating the data by cluster, calculating the median for each cluster
+    #             cluster_data = data.groupby(clusters).median()
+    #
+    #             # Normalizing frequency data
+    #             freq_data = cluster_data / 10
+    #             freq_data = freq_data.stack().reset_index()
+    #             freq_data.columns = ['Cluster', 'Markers', 'Frequency']
+    #             # Get MFI values separately to merge with frequency data
+    #             mfi_data = cluster_data.stack().reset_index()
+    #             mfi_data.columns = ['Cluster', 'Markers', 'Value']
+    #
+    #             # Merge MFI values into frequency data for plotting
+    #             plot_data = freq_data.merge(mfi_data, on=['Cluster', 'Markers'])
+    #
+    #             # Apply hierarchical clustering with Ward's method (ward.D2)
+    #             row_linkage = linkage(cluster_data, method='ward')  # Row clustering
+    #
+    #             # Reorder rows and columns based on hierarchical clustering
+    #             ordered_row_idx = leaves_list(row_linkage)
+    #             ordered_data = cluster_data.iloc[ordered_row_idx, :]
+    #
+    #             # Set up a grid with space for the row dendrogram and the main plot
+    #             fig = plt.figure(figsize=(15, 15))
+    #             gs = GridSpec(3, 3, width_ratios=[0.2, 0.8, 0.05], height_ratios=[0.2, 0.8, 0.05])
+    #
+    #             # Row dendrogram (left side)
+    #             ax_row_dendro = fig.add_subplot(gs[1, 0])
+    #             dendrogram(row_linkage, orientation='left', ax=ax_row_dendro, color_threshold=0,
+    #                        above_threshold_color='black')
+    #             ax_row_dendro.axis('off')
+    #
+    #             # Balloon plot with clustered axes
+    #             ax = fig.add_subplot(gs[1, 1])
+    #             bubble_sizes = plot_data['Frequency'] * 100  # Adjust size scaling factor as needed
+    #
+    #             # Scatter plot for balloons with clustered and reordered axes
+    #             scatter = sns.scatterplot(
+    #                 data=plot_data,
+    #                 x='Markers',  # 'Feature' on x-axis
+    #                 y='Cluster',  # 'Cluster' on y-axis
+    #                 size='Frequency',
+    #                 sizes=(20, 300),  # Adjust sizes for better visualization
+    #                 hue='Value',
+    #                 palette="Blues",  # Using the "Blues" colormap
+    #                 legend=False,
+    #                 ax=ax
+    #             )
+    #
+    #             # Remove frame (spines) and X/Y ticks
+    #             ax.spines['top'].set_visible(False)
+    #             ax.spines['right'].set_visible(False)
+    #             ax.spines['left'].set_visible(False)
+    #             ax.spines['bottom'].set_visible(False)
+    #             ax.set_xticks([])  # Remove X ticks
+    #             ax.set_yticks([])  # Remove Y ticks
+    #             ax.tick_params(bottom=False)
+    #             ax.tick_params(left=False)
+    #
+    #             # Set tick labels based on reordered data, ensuring alignment with axis ticks
+    #             ax.set_xticks(range(len(ordered_data.columns)))  # Set X ticks for features
+    #             ax.set_xticklabels(ordered_data.columns, rotation=90)  # Features on X-axis
+    #             ax.set_yticks(range(len(ordered_data.index)))  # Set Y ticks for clusters
+    #             ax.set_yticklabels(ordered_data.index.tolist(), rotation=0)  # Clusters on Y-axis
+    #             ax.set_title(f"Balloon Plot of {cluster_col}")
+    #             ax.set_ylabel(" ")
+    #
+    #             # Create a smaller color bar for the MFI values linked to the current axis
+    #             norm = plt.Normalize(vmin=plot_data['Value'].min(), vmax=plot_data['Value'].max())
+    #             sm = plt.cm.ScalarMappable(cmap="Blues", norm=norm)
+    #             sm.set_array([])  # empty array for colorbar scaling
+    #             fig.colorbar(sm, ax=ax, label='MFI Value', orientation='vertical', fraction=0.03,
+    #                          pad=0.02)  # Smaller color bar
+    #
+    #             # Add a custom legend for dot sizes (Frequency) without a border
+    #             for size in [0.1, 0.3, 0.5, 0.8]:  # Example frequencies
+    #                 ax.scatter([], [], s=size * 100, color="black", alpha=0.7, label=f"Freq: {int(size * 100)}%")
+    #             ax.legend(title="Dot Size (Frequency)", loc="upper left", bbox_to_anchor=(0.95, 1), frameon=False)
+    #
+    #             plt.tight_layout()
+    #             # Adjust layout and save the plot as PDF in the new folder
+    #             plot_path = "/".join([self._folder, f"BalloonPlot_{feature}.pdf"])
+    #             plt.tight_layout()
+    #             plt.savefig(plot_path, format='pdf')  # Save plot as PDF
+    #             plt.close()
 
     def _generate_cluster_frequency_and_count(self, unique_clusters):
         """

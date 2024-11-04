@@ -10,6 +10,7 @@ from LogClass import LoggerSetup
 import warnings
 import pacmap
 from seaborn import color_palette
+
 warnings.filterwarnings("ignore")
 from sklearn.decomposition import PCA
 
@@ -18,7 +19,7 @@ class Visualization:
     A class responsible for visualizing results from single-cell data clustering analysis.
     """
 
-    def __init__(self, adata, output_folder, tool, runtime,analysis_name,feattoplot):
+    def __init__(self, adata, output_folder, tool, runtime,analysis_name,feattoplot,dimensionality_reduction):
         """
         Initialize the Visualization class.
         :param adata: AnnData object containing the data.
@@ -36,6 +37,7 @@ class Visualization:
         self.feattoplot = feattoplot
         # Ensure that the logging handler is set up only once
         self.log = LoggerSetup.setup_logging()
+        self.dimensionality_reduction = dimensionality_reduction
         sc.settings.autoshow = False
         sc.settings.set_figure_params(dpi = 300, facecolor = 'white', dpi_save = 330,
                                       figsize = (10, 10))
@@ -193,9 +195,7 @@ class Visualization:
                         format="svg")
             #
             for _ in self.feattoplot:
-                if _ == "cluster":
-                    pass
-                if len(self.adata.obs[_].unique()) > 1:
+                if _ != "cluster" and self.adata.obs[_].nunique() > 1:
                     fig, (ax3) = plt.subplots(1, 1, figsize=(17 / 2.54, 17 / 2.54))
                     ax3 = self.adata.T.var.groupby(_)["pheno_leiden"].value_counts(
                         normalize=True).unstack().plot.barh(
@@ -203,7 +203,7 @@ class Visualization:
                         legend=False,
                         color=self.palette,
                         ax=ax3,
-                        fontsize=5, linewidth=0.5)
+                        fontsize=5, linewidth=0.2)
                     ax3.set_xlabel("Cluster Percentage Frequency")
                     ax3.set_ylabel(_)
                     ax3.grid(False)
@@ -235,7 +235,7 @@ class Visualization:
         Returns: Barplots with frequency per combination of variables.
         """
         # Ensure the required columns are present
-        required_columns = ["Time_point", "Condition", "Sample", "Cell_type", "EXP", "pheno_leiden"]
+        required_columns = self.feattoplot
         missing_columns = [col for col in required_columns if col not in self.adata.obs.columns]
         if missing_columns:
             raise ValueError(f"Missing required columns: {', '.join(missing_columns)}")
@@ -243,12 +243,12 @@ class Visualization:
         # Initialize a list to store the plots
         fig_list = []
 
-        # Define combinations of columns to loop over
-        group_combinations = ["Time_point", "Condition", "Sample", "Cell_type", "EXP"]
-
-        for group_col in group_combinations:  # Iterate through each column name
+        for group_col in self.feattoplot:  # Iterate through each column name
             # Check if there is more than one unique value in group_col
-            unique_values = self.adata.obs[group_col].drop_duplicates()
+            if group_col == 'cluster':
+                continue
+            else:
+                unique_values = self.adata.obs[group_col].drop_duplicates()
             if len(unique_values) <= 1:
                 print(f"Skipping plot for {group_col} as there is only one unique value.")
                 continue
@@ -274,7 +274,7 @@ class Visualization:
                 dendrogram(Z, get_leaves = True, orientation = 'left', labels = df.index,
                            color_threshold = 0, above_threshold_color = 'k', ax = ax1)
                 df.loc[dn['ivl']].plot.barh(stacked = True, ax = ax2, color = self.palette, legend = False,
-                                            linewidth=0.5)
+                                            linewidth=0.2)
 
                 # Set axis labels and appearance
                 ax1.set(yticklabels = [], xticklabels = [])
@@ -345,7 +345,10 @@ class Visualization:
                 ax.set_axis_off()
                 ax.set_title(cluster, fontsize=10)
             fig.tight_layout()
-            fig.savefig("/".join([self.UMAP_subfolder, ".".join(["umapCELL_clusters_all", "pdf"])]))
+            if self.dimensionality_reduction.lower() == "umap":
+                fig.savefig("/".join([self.UMAP_subfolder, ".".join(["umapCELL_clusters_all", "pdf"])]))
+            elif self.dimensionality_reduction.lower() == "pacmap":
+                fig.savefig("/".join([self.PACMAP_subfolder, ".".join(["pacmapCELL_clusters_all", "pdf"])]))
             plt.close(fig)
         else:
             pass
@@ -355,9 +358,13 @@ class Visualization:
         Plot UMAP projections with cell-type information overlayed.
         Returns: UMAP plots saved in the specified format.
         """
-        self.UMAP_subfolder3 = "/".join([self.UMAP_folder, "UMAP_cluster_and_features_combined"])
-        self.createdir(self.UMAP_subfolder3)
-        sc.settings.figdir = self.UMAP_subfolder3
+        if self.dimensionality_reduction.lower() == "umap":
+            self.subfolder3 = "/".join([self.UMAP_folder, "UMAP_cluster_and_features_combined"])
+        elif self.dimensionality_reduction.lower() == "pacmap":
+            self.subfolder3 = "/".join([self.PACMAP_folder, "PACMAP_cluster_and_features_combined"])
+
+        self.createdir(self.subfolder3)
+        sc.settings.figdir = self.subfolder3
         if self.runtime != 'Clustering':
             for _ in self.feattoplot:
                 if _ == "cluster":
@@ -480,11 +487,11 @@ class Visualization:
         """Plots and saves PACMAP embeddings with clustering information."""
         sc.pl.umap(self.adata, color="pheno_leiden", title="PACMAP Plot", palette=self.palette,
                    legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,na_in_legend=False,
-                   save=f"{self.tool}_pacmap_cluster.pdf")
+                   save=f"pacmap_cluster_{self.tool}.pdf")
 
         sc.pl.umap(self.adata, color="pheno_leiden", title="PACMAP Plot", palette=self.palette,
                    legend_loc='on data', legend_fontoutline=4, show=False, frameon=False,na_in_legend=False,
-                   s=self.dotsize, save=f"{self.tool}_pacmap_cluster_legend_on_data.pdf")
+                   s=self.dotsize, save=f"pacmap_cluster_legend_on_data_{self.tool}.pdf")
 
     def plot_features_pacmap(self):
         """Plots PACMAPs for each feature in feattoplot (except 'cluster')."""
@@ -493,7 +500,7 @@ class Visualization:
                 continue
             sc.pl.umap(self.adata, color=feature, title="PACMAP Plot", legend_fontoutline=2,
                        show=False, frameon=False, s=self.dotsize,na_in_legend=False,
-                       save=f"{self.tool}_pacmap_{feature}.pdf")
+                       save=f"pacmap_{self.tool}_{feature}.pdf")
 
     def plot_feature_groups_pacmap(self):
         """Plots grouped PACMAPs for each feature in feattoplot, highlighting unique categories."""
@@ -521,7 +528,7 @@ class Visualization:
         for gene in self.adata.var_names:
             sc.pl.umap(self.adata, color=gene, title=gene, layer=layer, cmap='turbo',na_in_legend=False,
                        legend_fontoutline=1, show=False, frameon=False, s=self.dotsize,
-                       save=f"{gene}_pacmap.pdf")
+                       save=f"pacmap_{gene}.pdf")
 
     def plot_pca(self):
         """
@@ -553,7 +560,7 @@ class Visualization:
 
             # Check if there are at least two rows in grouped_data to perform PCA
             if grouped_data.shape[0] < 2:
-                self.log.info(f"Skipping PCA for {feature} as there is only one group.")
+                print(f"Skipping PCA for {feature} as there is only one group.")
                 continue
 
             # Perform PCA
@@ -567,14 +574,14 @@ class Visualization:
             # Define colors for each category in the feature
             unique_categories = pca_df[feature].unique()
             # colors = plt.cm.get_cmap('tab10', len(unique_categories))
-            colors = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
+            colors = sns.color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
 
             # Plotting the PCA result
             plt.figure(figsize=(8, 6))
             for i, category in enumerate(unique_categories):
                 category_data = pca_df[pca_df[feature] == category]
                 plt.scatter(category_data['PC1'], category_data['PC2'], label=str(category),
-                            color=colors(i), alpha=0.7, s=50)
+                            color=colors[i], alpha=0.7, s=50)
 
             plt.title(f'PCA of Bulk Aggregated Data by {feature}')
             plt.xlabel('Principal Component 1')
@@ -586,4 +593,26 @@ class Visualization:
             plt.savefig(os.path.join(pca_folder, f"PCA_{feature}.pdf"), dpi=self.dpi, bbox_inches='tight', format="pdf")
             plt.close()
 
+    def remove_string_from_pdf_names(self):
+        """
+        Removes a specified string from the filenames of all PDF files in the given folders.
+        """
+        for folder_path in [self.subfolder3,self.PACMAP_subfolder,self.PACMAP_subfolder2]:
+            # Check if the folder exists
+            if not os.path.isdir(folder_path):
+                print(f"The folder '{folder_path}' does not exist. Skipping.")
+                continue
 
+            print(f"Processing folder: {folder_path}")
+
+            # Iterate through all files in the folder
+            for filename in os.listdir(folder_path):
+                # Check if the file is a PDF and contains the string to remove
+                if filename.endswith(".pdf") and "umap" in filename:
+                    # Define the old and new file paths
+                    old_file_path = os.path.join(folder_path, filename)
+                    new_filename = filename.replace("umap", "")
+                    new_file_path = os.path.join(folder_path, new_filename)
+
+                    # Rename the file
+                    os.rename(old_file_path, new_file_path)

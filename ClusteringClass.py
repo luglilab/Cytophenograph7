@@ -46,7 +46,7 @@ class Clustering:
         :param root_user: Root user for VIA clustering.
         :param fnull: File object for null output redirection.
         :param path_cycombine: Path to the R script for batch correction.
-        :param dimensionality_reduction: Method for dimensionality reduction ('UMAP' or 'pacmap').
+        :param dimensionality_reduction: Method for dimensionality reduction ('UMAP' or 'PACMAP').
         """
         self.adata = adata
         self.output_folder = output_folder
