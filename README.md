@@ -119,7 +119,7 @@ python ./Cytophenograph/cytophenograph.v7.py --help
 ###  Test Execution 
 ```python
 abs_path=$(pwd)
-mkdir -p $abs_path/Cytophenograph/output_test
+mkdir -p $abs_path/Cytophenograph7/output_test
 # Run Phenograph
 python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c Phenograph --dimensionality_reduction UMAP 
 

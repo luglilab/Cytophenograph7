@@ -11,14 +11,14 @@ import warnings
 import pacmap
 from seaborn import color_palette
 warnings.filterwarnings("ignore")
-from pypdf import PdfWriter, PdfReader, PageObject, Transformation
+from sklearn.decomposition import PCA
 
 class Visualization:
     """
     A class responsible for visualizing results from single-cell data clustering analysis.
     """
 
-    def __init__(self, adata, output_folder, tool, runtime,analysis_name):
+    def __init__(self, adata, output_folder, tool, runtime,analysis_name,feattoplot):
         """
         Initialize the Visualization class.
         :param adata: AnnData object containing the data.
@@ -33,6 +33,7 @@ class Visualization:
         self.dpi = 300
         self.runtime = runtime
         self.analysis_name = analysis_name
+        self.feattoplot = feattoplot
         # Ensure that the logging handler is set up only once
         self.log = LoggerSetup.setup_logging()
         sc.settings.autoshow = False
@@ -85,148 +86,84 @@ class Visualization:
 
     def plot_umap(self):
         """
-        Function for generating PDF files with UMAP plots.
-        Returns: PDF files with UMAP plots.
+        Generates UMAP plots and saves them in PDF and SVG formats in designated folders.
         """
         if self.runtime == 'Full':
-            # create output directory
-            self.outfig = self.output_folder
-            self.UMAP_folder = "/".join([self.outfig, "UMAP"])
-            self.createdir(self.UMAP_folder)
-            sc.settings.figdir = self.UMAP_folder
+            self.setup_umap_directories()
             self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
-            self.dotsize=30
-            # # set palette
-            # if len(self.adata.obs["pheno_leiden"].unique()) < 28:
-            #     self.palette = self.palette28
-            # else:
-            #     self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
+            self.dotsize = 30
 
-            # plot umap + clustering
-            sc.pl.umap(self.adata, color="pheno_leiden",
-                       legend_fontoutline=2, show=False, add_outline=False, frameon=False,
-                       title="UMAP Plot", palette=self.palette,
-                       s=self.dotsize, save=".".join(["".join([str(self.tool), "_cluster"]), "pdf"]))
-            sc.pl.umap(self.adata, color="pheno_leiden",
-                       legend_fontoutline=4, show=False, add_outline=False, frameon=False,
-                       legend_loc='on data', title="UMAP Plot", palette=self.palette,
-                       s=self.dotsize, save="_legend_on_data.".join(["".join([str(self.tool), "_cluster"]), "pdf"]))
-            # format svg
-            sc.pl.umap(self.adata, color="pheno_leiden",
-                       legend_fontoutline=4, show=False, add_outline=False, frameon=False,
-                       legend_loc='on data', title="UMAP Plot", palette=self.palette,
-                       s=self.dotsize, save="_legend_on_data.".join(["".join([str(self.tool), "_cluster"]), "svg"]))
-            # plot umap with info file condition
-            for _ in ['Sample', 'Cell_type', 'EXP', 'ID', 'Time_point', 'Condition']:
-                if len(self.adata.obs[_].unique()) > 1:
-                    sc.pl.umap(self.adata, color=_, legend_fontoutline=2, show=False, add_outline=False,
-                               frameon=False,
-                               title="UMAP Plot",
-                               s=self.dotsize, save=".".join(["_".join([str(self.tool), _]), "pdf"]))
-                else:
-                    continue
-            # plot umap grouped with gray background
-            for _ in ['Cell_type', 'EXP', 'Time_point', 'Condition']:
-                if len(self.adata.obs[_].unique()) > 1:
-                    for batch in list(self.adata.obs[_].unique()):
-                        sc.pl.umap(self.adata, color=_, groups=[batch], na_in_legend=False,
-                                   title="UMAP Plot",
-                                   legend_fontoutline=2, show=False, add_outline=False, frameon=False,
-                                   s=self.dotsize, save=".".join(["_".join([_ + str(batch), _]), "pdf"]))
-                else:
-                    continue
-            # scale data
-            self.adata.X = self.adata.layers['raw_value']
-            self.scaler = MinMaxScaler(feature_range=(0, 1))
-            self.adata.layers['scaled01'] = self.scaler.fit_transform(self.adata.X)
-            for _ in list(self.adata.var_names.unique()):
-                if self.scaler is True:
-                    sc.pl.umap(self.adata, color=_, show=False, layer="raw_value",
-                               legend_fontoutline=1, na_in_legend=False, s=self.dotsize,
-                               title=_, cmap='turbo', groups=[_],
-                               save=".".join([''.join(e for e in _ if e.isalnum()), "pdf"])
-                               )
-                else:
-                    sc.pl.umap(self.adata, color=_, show=False, layer="scaled01",
-                               legend_fontoutline=1, na_in_legend=False, s=self.dotsize,
-                               title=_, cmap='turbo', groups=[_],
-                               save=".".join([''.join(e for e in _ if e.isalnum()), "pdf"])
-                               )
+            # Plot clustering UMAPs
+            self.plot_umap_cluster()
+            self.plot_features()
+            self.plot_feature_groups()
+
+            # Scale and plot expression UMAPs
+            self.scale_data_and_plot_expression()
+
         elif self.runtime == 'UMAP':
-            sc.settings.figdir = self.outfig
-            scaler = MinMaxScaler(feature_range=(0, 1))
-            self.adata.layers['scaled01'] = scaler.fit_transform(self.adata.X)
-            for _ in list(self.adata.var_names.unique()):
-                sc.pl.umap(self.adata, color=_, show=False, layer="scaled01",
-                           legend_fontoutline=1, na_in_legend=False, s=self.dotsize, frameon=False,
-                           title=_, cmap='turbo', groups=[_],
-                           save=".".join([''.join(e for e in _ if e.isalnum()), "pdf"])
-                           )
-            for _ in ['Sample', 'Cell_type', 'EXP', 'ID', 'Time_point', 'Condition']:
-                if len(self.adata.obs[_].unique()) > 1:
-                    sc.pl.umap(self.adata, color=_,
-                               cmap=self.palette, legend_fontoutline=2, show=False, add_outline=False,
-                               frameon=False,
-                               title="UMAP Plot",
-                               s=self.dotsize, save=".".join(["_".join([str(self.tool), _]), "pdf"]))
-                else:
-                    continue
-            for _ in ['Cell_type', 'EXP', 'Time_point', 'Condition']:
-                if len(self.adata.obs[_].unique()) > 1:
-                    for batch in list(self.adata.obs[_].unique()):
-                        sc.pl.umap(self.adata, color=_, groups=[batch], na_in_legend=False,
-                                   title="UMAP Plot",
-                                   legend_fontoutline=2, show=False, add_outline=False, frameon=False,
-                                   s=self.dotsize, save=".".join(["_".join([_ + str(batch), _]), "pdf"])
-                                   )
-                else:
-                    continue
-        elif self.runtime == 'Clustering':
-            pass
+            self.setup_umap_directories()
+            self.scale_data()
+            self.plot_expression_layer("scaled01")
+            self.plot_features()
 
-    def plot_umap_expression(self):
-        """
-        Function to plot the UMAP expression for all variables.
-        Returns: Combined UMAP plot with all variables.
-        """
-        if self.runtime == 'Full':
-            self.subsample_adata_plotting()
-            self.adata_downsampled.obs['Clustering'] = self.adata_downsampled.obs['pheno_leiden'].astype(str)
+    def setup_umap_directories(self):
+        """Creates necessary directories for UMAP plots."""
+        self.UMAP_folder = os.path.join(self.output_folder, "UMAP")
+        self.UMAP_subfolder = os.path.join(self.UMAP_folder, "UMAP_cluster_and_features")
+        self.UMAP_subfolder2 = os.path.join(self.UMAP_folder, "UMAP_marker_expression")
 
-            umapFiles = ["umap" + ".".join([''.join(e for e in _ if e.isalnum()), "pdf"]) for _ in list(self.adata.var_names.unique())]
-            umapFiles.append("umap" + ".".join([str(self.tool) + "_cluster", "pdf"]))
-            numberFiles = len(umapFiles)
-            if numberFiles == 0: return
-            numberColumns = 4
-            numberRows = (numberFiles // numberColumns) + (numberFiles % numberColumns > 0)
-            clusterFileIndex = (numberRows - 1) * numberColumns
-            umapFiles.insert(clusterFileIndex, umapFiles.pop())
-            for file in range(numberFiles):
-                pdfFile = open("/".join([self.outfig, "UMAP", umapFiles[file]]), 'rb')
-                reader = PdfReader(pdfFile)
-                page = reader.pages[0]
-                if file % numberColumns == 0:
-                    if file == 0:
-                        width = page.mediabox.width
-                        height = page.mediabox.height
-                        mergedPage = PageObject.create_blank_page(None, width * numberColumns, height * numberRows)
-                    else:
-                        mergedPage.add_transformation(Transformation().translate(0, height))
-                        mergedPage.merge_page(pageRow)
-                    pageRow = PageObject.create_blank_page(None, width * numberColumns, height)
-                if file == clusterFileIndex + 1:
-                    pageRow.add_transformation(Transformation().scale(.95, 1))
-                pageRow.add_transformation(Transformation().translate(width, 0))
-                pageRow.merge_page(page)
-                if file == numberFiles - 1:
-                    mergedPage.add_transformation(Transformation().translate(0, height))
-                    mergedPage.merge_page(pageRow)
-            writer = PdfWriter()
-            writer.add_page(mergedPage)
-            with open("/".join([self.outfig, "UMAP", "umap" + ".".join([str(self.tool) + "_ALL", "pdf"])]), 'wb') as f:
-                writer.write(f)
-        else:
-            pass
+        for folder in [self.UMAP_folder, self.UMAP_subfolder, self.UMAP_subfolder2]:
+            os.makedirs(folder, exist_ok=True)
+
+        sc.settings.figdir = self.UMAP_subfolder
+
+    def plot_umap_cluster(self):
+        """Plots and saves UMAPs with clustering information."""
+        sc.pl.umap(self.adata, color="pheno_leiden", title="UMAP Plot", palette=self.palette,
+                   legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,
+                   save=f"{self.tool}_cluster.pdf")
+
+        sc.pl.umap(self.adata, color="pheno_leiden", title="UMAP Plot", palette=self.palette,
+                   legend_loc='on data', legend_fontoutline=4, show=False, frameon=False,
+                   s=self.dotsize, save=f"{self.tool}_cluster_legend_on_data.pdf")
+
+    def plot_features(self):
+        """Plots UMAPs for each feature in feattoplot (except 'cluster')."""
+        for feature in self.feattoplot:
+            if feature == "cluster" or len(self.adata.obs[feature].unique()) <= 1:
+                continue
+            sc.pl.umap(self.adata, color=feature, title="UMAP Plot", legend_fontoutline=2,
+                       show=False, frameon=False, s=self.dotsize,na_in_legend=False,
+                       save=f"{self.tool}_{feature}.pdf")
+
+    def plot_feature_groups(self):
+        """Plots grouped UMAPs for each feature in feattoplot, highlighting unique categories."""
+        for feature in self.feattoplot:
+            if feature == "cluster" or len(self.adata.obs[feature].unique()) <= 1:
+                continue
+            for group in self.adata.obs[feature].unique():
+                sc.pl.umap(self.adata, color=feature, groups=[group], title="UMAP Plot",
+                           legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,na_in_legend=False,
+                           save=f"{feature}_{group}.pdf")
+
+    def scale_data_and_plot_expression(self):
+        """Scales adata.X, stores it in a new layer, and plots UMAPs for expression levels."""
+        self.scale_data()
+        self.plot_expression_layer("scaled01")
+
+    def scale_data(self):
+        """Scales adata.X to the range [0,1] and stores in a new layer."""
+        scaler = MinMaxScaler(feature_range=(0, 1))
+        self.adata.layers['scaled01'] = scaler.fit_transform(self.adata.X)
+
+    def plot_expression_layer(self, layer):
+        """Plots UMAPs for each gene in adata.var_names, colored by expression in the given layer."""
+        sc.settings.figdir = self.UMAP_subfolder2
+        for gene in self.adata.var_names:
+            sc.pl.umap(self.adata, color=gene, title=gene, layer=layer, cmap='turbo',
+                       legend_fontoutline=1, show=False, frameon=False, s=self.dotsize,na_in_legend=False,
+                       save=f"{gene}.pdf")
 
     def plot_frequency(self):
         """
@@ -234,7 +171,7 @@ class Visualization:
         Returns: Barplot with frequency.
         """
         if self.runtime != 'UMAP':
-            self.FREQUENCY_folder = "/".join([self.outfig, "BARPLOT_FREQUENCY"])
+            self.FREQUENCY_folder = os.path.join(self.output_folder, "BARPLOT_FREQUENCY")
             self.createdir(self.FREQUENCY_folder)
             fig, (ax1) = plt.subplots(1, 1, figsize=(17 / 2.54, 17 / 2.54))
             ax1 = self.adata.obs.groupby("pheno_leiden")["Sample"].value_counts(
@@ -255,7 +192,9 @@ class Visualization:
                         dpi=self.dpi, bbox_inches='tight',
                         format="svg")
             #
-            for _ in ['Sample', 'Cell_type', 'EXP', 'ID', 'Time_point', 'Condition']:
+            for _ in self.feattoplot:
+                if _ == "cluster":
+                    pass
                 if len(self.adata.obs[_].unique()) > 1:
                     fig, (ax3) = plt.subplots(1, 1, figsize=(17 / 2.54, 17 / 2.54))
                     ax3 = self.adata.T.var.groupby(_)["pheno_leiden"].value_counts(
@@ -286,9 +225,6 @@ class Visualization:
             fig.savefig("/".join([self.FREQUENCY_folder, ".".join(["ClusterFrequencyNotNormalized", "pdf"])]),
                         dpi=self.dpi, bbox_inches='tight',
                         format="pdf")
-            fig.savefig("/".join([self.FREQUENCY_folder, ".".join(["ClusterFrequencyNotNormalized", "svg"])]),
-                        dpi=self.dpi, bbox_inches='tight',
-                        format="svg")
             self.plot_frequency_ptz()
         else:
             pass
@@ -314,7 +250,7 @@ class Visualization:
             # Check if there is more than one unique value in group_col
             unique_values = self.adata.obs[group_col].drop_duplicates()
             if len(unique_values) <= 1:
-                self.log.info(f"Skipping plot for {group_col} as there is only one unique value.")
+                print(f"Skipping plot for {group_col} as there is only one unique value.")
                 continue
 
             # Compute frequencies for each combination of group_col and pheno_leiden
@@ -368,6 +304,8 @@ class Visualization:
         Returns: A PDF file with cell clusters plotted.
         """
         if self.runtime == 'Full':
+            self.subsample_adata_plotting()
+            self.adata_downsampled.obs['Clustering'] = self.adata_downsampled.obs['pheno_leiden'].astype(str)
             self.umap = pd.DataFrame(self.adata_downsampled.obsm['X_umap'], index=self.adata_downsampled.obs_names)
             clusters = self.adata_downsampled.obs['pheno_leiden']
             tsne = self.umap.copy()
@@ -407,7 +345,7 @@ class Visualization:
                 ax.set_axis_off()
                 ax.set_title(cluster, fontsize=10)
             fig.tight_layout()
-            fig.savefig("/".join([self.UMAP_folder, ".".join(["umapCELL_clusters_all", "pdf"])]))
+            fig.savefig("/".join([self.UMAP_subfolder, ".".join(["umapCELL_clusters_all", "pdf"])]))
             plt.close(fig)
         else:
             pass
@@ -417,11 +355,15 @@ class Visualization:
         Plot UMAP projections with cell-type information overlayed.
         Returns: UMAP plots saved in the specified format.
         """
-        sc.settings.figdir = self.UMAP_folder
+        self.UMAP_subfolder3 = "/".join([self.UMAP_folder, "UMAP_cluster_and_features_combined"])
+        self.createdir(self.UMAP_subfolder3)
+        sc.settings.figdir = self.UMAP_subfolder3
         if self.runtime != 'Clustering':
-            for _ in ['Cell_type', 'EXP', 'Time_point', 'Condition']:
+            for _ in self.feattoplot:
+                if _ == "cluster":
+                    continue
                 if len(self.adata.obs[_].unique()) > 1:
-                    sc.pl.umap(self.adata_downsampled,
+                    sc.pl.umap(self.adata_downsampled,palette=self.palette,
                                color=['Clustering', _],
                                show=False,
                                layer="scaled01",
@@ -436,31 +378,50 @@ class Visualization:
 
     def matrixplot(self):
         """
-        Function for the generation of matrixplot sc.pl.matrixplot.
-        Returns: matrixplot.
+        Generates matrix plots for `pheno_leiden` and each feature in `feattoplot`.
+        Saves each plot as PDF and SVG.
         """
-        self.matrixplot_folder = "/".join([self.outfig, "HEATMAP"])
-        self.createdir(self.matrixplot_folder)
+        self.setup_matrixplot_directory()
+
+        # Plot matrixplot for pheno_leiden and additional features
+        self.plot_matrixplot_feature("pheno_leiden", "matrixplot_mean_z_score")
+
+        #for feature in self.feattoplot:
+        #    if feature != "cluster" and len(self.adata.obs[feature].unique()) > 1:
+        #        self.plot_matrixplot_feature(feature, f"matrixplot_{feature}")
+
+    def setup_matrixplot_directory(self):
+        """Sets up directory for saving matrixplot files."""
+        self.matrixplot_folder = os.path.join(self.output_folder, "HEATMAP")
+        os.makedirs(self.matrixplot_folder, exist_ok=True)
         sc.settings.figdir = self.matrixplot_folder
-        if self.runtime != 'UMAP':
-            sc.pl.matrixplot(sc.pp.scale(self.adata,max_value=6,copy=True,layer="raw_value"),
-                             list(self.adata.var_names), "pheno_leiden",
-                             dendrogram=True, vmin=-1, vmax=1, cmap='RdBu_r',layer = "raw_value",
-                             show=False, swap_axes=False, return_fig=False, use_raw=False, log=False,
-                             save=".".join(["matrixplot_mean_z_score", "pdf"]))
-            sc.pl.matrixplot(sc.pp.scale(self.adata,max_value=6,copy=True,layer="raw_value"),
-                             list(self.adata.var_names), "pheno_leiden",
-                             dendrogram=True, vmin=-1, vmax=1, cmap='RdBu_r', use_raw=False, log=False,
-                             show=False, swap_axes=False, return_fig=False,layer = "raw_value",
-                             save=".".join(["matrixplot_mean_z_score", "svg"]))
-            sc.pl.matrixplot(self.adata, list(self.adata.var_names), "pheno_leiden",
-                             dendrogram=True, cmap='Blues', standard_scale='var', layer = "raw_value",
-                             colorbar_title='column scaled\nexpression',
-                             swap_axes=False, return_fig=False,
-                             show=False,
-                             save=".".join(["matrixplot_column_scaled_expression", "pdf"]))
-        else:
-            pass
+
+    def plot_matrixplot_feature(self, feature, file_prefix):
+        """Plots and saves matrixplot for a specific feature."""
+        # Z-score scaled matrixplot
+        sc.pl.matrixplot(
+            sc.pp.scale(self.adata, max_value=6, copy=True, layer="raw_value"),
+            list(self.adata.var_names), feature,
+            dendrogram=True, vmin=-1, vmax=1, cmap='RdBu_r', layer="raw_value",
+            show=False, swap_axes=False, use_raw=False, log=False,
+            save=f"{file_prefix}_z_score.pdf"
+        )
+        sc.pl.matrixplot(
+            sc.pp.scale(self.adata, max_value=6, copy=True, layer="raw_value"),
+            list(self.adata.var_names), feature,
+            dendrogram=True, vmin=-1, vmax=1, cmap='RdBu_r', layer="raw_value",
+            show=False, swap_axes=False, use_raw=False, log=False,
+            save=f"{file_prefix}_z_score.svg"
+        )
+
+        # Column scaled expression matrixplot
+        sc.pl.matrixplot(
+            self.adata, list(self.adata.var_names), feature,
+            dendrogram=True, cmap='Blues', standard_scale='var', layer="raw_value",
+            colorbar_title='column scaled\nexpression',
+            swap_axes=False, show=False,
+            save=f"{file_prefix}_column_scaled_expression.pdf"
+        )
 
     def subsample_adata_plotting(self):
         """
@@ -481,106 +442,148 @@ class Visualization:
 
     def plot_pacmap(self):
         """
-        Function for generating PDF files with PACMAP plots.
-        Returns: PDF files with PACMAP plots.
+        Generates PACMAP plots and saves them as PDFs in organized folders.
         """
         if self.runtime == 'Full':
-            # create output directory
-            self.outfig = self.output_folder
-            self.PACMAP_folder = "/".join([self.outfig, "PACMAP"])
-            self.createdir(self.PACMAP_folder)
-            sc.settings.figdir = self.PACMAP_folder
+            self.setup_pacmap_directories()
             self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
             self.dotsize = 30
-            # # set palette
-            # if len(self.adata.obs["pheno_leiden"].unique()) < 28:
-            #     self.palette = self.palette28
-            # else:
-            #     self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
 
-            # plot umap + clustering
-            # Prepare PACMAP model
-            pacmap_model = pacmap.PaCMAP(n_components = 2, n_neighbors = 10, MN_ratio = 0.5, FP_ratio = 2.0)
+            # Generate PACMAP embedding
+            self.run_pacmap()
 
-            # Fit and transform data
-            self.adata.obsm['X_umap'] = pacmap_model.fit_transform(self.adata.X)
-            sc.pl.umap(self.adata, color = "pheno_leiden",
-                       legend_fontoutline = 2, show = False, add_outline = False, frameon = False,
-                       title = "UMAP Plot", palette = self.palette,
-                       s = self.dotsize, save = ".".join(["".join([str(self.tool), "_cluster"]), "pdf"]))
-            sc.pl.umap(self.adata, color = "pheno_leiden",
-                       legend_fontoutline = 4, show = False, add_outline = False, frameon = False,
-                       legend_loc = 'on data', title = "UMAP Plot", palette = self.palette,
-                       s = self.dotsize, save = "_legend_on_data.".join(["".join([str(self.tool), "_cluster"]), "pdf"]))
-            # format svg
-            sc.pl.umap(self.adata, color = "pheno_leiden",
-                       legend_fontoutline = 4, show = False, add_outline = False, frameon = False,
-                       legend_loc = 'on data', title = "UMAP Plot", palette = self.palette,
-                       s = self.dotsize, save = "_legend_on_data.".join(["".join([str(self.tool), "_cluster"]), "svg"]))
-            # plot umap with info file condition
-            for _ in ['Sample', 'Cell_type', 'EXP', 'ID', 'Time_point', 'Condition']:
-                if len(self.adata.obs[_].unique()) > 1:
-                    sc.pl.umap(self.adata, color = _, legend_fontoutline = 2, show = False, add_outline = False,
-                               frameon = False,
-                               title = "UMAP Plot",
-                               s = self.dotsize, save = ".".join(["_".join([str(self.tool), _]), "pdf"]))
-                else:
-                    continue
-            # plot umap grouped with gray background
-            for _ in ['Cell_type', 'EXP', 'Time_point', 'Condition']:
-                if len(self.adata.obs[_].unique()) > 1:
-                    for batch in list(self.adata.obs[_].unique()):
-                        sc.pl.umap(self.adata, color = _, groups = [batch], na_in_legend = False,
-                                   title = "UMAP Plot",
-                                   legend_fontoutline = 2, show = False, add_outline = False, frameon = False,
-                                   s = self.dotsize, save = ".".join(["_".join([_ + str(batch), _]), "pdf"]))
-                else:
-                    continue
-            # scale data
-            self.adata.X = self.adata.layers['raw_value']
-            self.scaler = MinMaxScaler(feature_range = (0, 1))
-            self.adata.layers['scaled01'] = self.scaler.fit_transform(self.adata.X)
-            for _ in list(self.adata.var_names.unique()):
-                if self.scaler is True:
-                    sc.pl.umap(self.adata, color = _, show = False, layer = "raw_value",
-                               legend_fontoutline = 1, na_in_legend = False, s = self.dotsize,
-                               title = _, cmap = 'turbo', groups = [_],
-                               save = ".".join([''.join(e for e in _ if e.isalnum()), "pdf"])
-                               )
-                else:
-                    sc.pl.umap(self.adata, color = _, show = False, layer = "scaled01",
-                               legend_fontoutline = 1, na_in_legend = False, s = self.dotsize,
-                               title = _, cmap = 'turbo', groups = [_],
-                               save = ".".join([''.join(e for e in _ if e.isalnum()), "pdf"])
-                               )
-        elif self.runtime == 'UMAP':
-            sc.settings.figdir = self.outfig
-            scaler = MinMaxScaler(feature_range = (0, 1))
-            self.adata.layers['scaled01'] = scaler.fit_transform(self.adata.X)
-            for _ in list(self.adata.var_names.unique()):
-                sc.pl.umap(self.adata, color = _, show = False, layer = "scaled01",
-                           legend_fontoutline = 1, na_in_legend = False, s = self.dotsize, frameon = False,
-                           title = _, cmap = 'turbo', groups = [_],
-                           save = ".".join([''.join(e for e in _ if e.isalnum()), "pdf"])
-                           )
-            for _ in ['Sample', 'Cell_type', 'EXP', 'ID', 'Time_point', 'Condition']:
-                if len(self.adata.obs[_].unique()) > 1:
-                    sc.pl.umap(self.adata, color = _,
-                               cmap = self.palette, legend_fontoutline = 2, show = False, add_outline = False,
-                               frameon = False,
-                               title = "UMAP Plot",
-                               s = self.dotsize, save = ".".join(["_".join([str(self.tool), _]), "pdf"]))
-                else:
-                    continue
-            for _ in ['Cell_type', 'EXP', 'Time_point', 'Condition']:
-                if len(self.adata.obs[_].unique()) > 1:
-                    for batch in list(self.adata.obs[_].unique()):
-                        sc.pl.umap(self.adata, color = _, groups = [batch], na_in_legend = False,
-                                   title = "UMAP Plot",
-                                   legend_fontoutline = 2, show = False, add_outline = False, frameon = False,
-                                   s = self.dotsize, save = ".".join(["_".join([_ + str(batch), _]), "pdf"])
-                                   )
-                else:
-                    continue
-        elif self.runtime == 'Clustering':
-            pass
+            # Plot PACMAP with clustering and features
+            self.plot_pacmap_cluster()
+            self.plot_features_pacmap()
+            self.plot_feature_groups_pacmap()
+
+            # Scale and plot expression PACMAPs
+            self.scale_data_and_plot_expression_pacmap()
+
+    def setup_pacmap_directories(self):
+        """Sets up directories for PACMAP plots."""
+        self.PACMAP_folder = os.path.join(self.output_folder, "PACMAP")
+        self.PACMAP_subfolder = os.path.join(self.PACMAP_folder, "PACMAP_cluster_and_features")
+        self.PACMAP_subfolder2 = os.path.join(self.PACMAP_folder, "PACMAP_marker_expression")
+
+        for folder in [self.PACMAP_folder, self.PACMAP_subfolder, self.PACMAP_subfolder2]:
+            os.makedirs(folder, exist_ok=True)
+
+        sc.settings.figdir = self.PACMAP_subfolder
+
+    def run_pacmap(self):
+        """Runs PACMAP on the data and stores the embedding in `adata.obsm`."""
+        pacmap_model = pacmap.PaCMAP(n_components=2, n_neighbors=10, MN_ratio=0.5, FP_ratio=2.0)
+        self.adata.obsm['X_pacmap'] = pacmap_model.fit_transform(self.adata.X)
+
+    def plot_pacmap_cluster(self):
+        """Plots and saves PACMAP embeddings with clustering information."""
+        sc.pl.umap(self.adata, color="pheno_leiden", title="PACMAP Plot", palette=self.palette,
+                   legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,na_in_legend=False,
+                   save=f"{self.tool}_pacmap_cluster.pdf")
+
+        sc.pl.umap(self.adata, color="pheno_leiden", title="PACMAP Plot", palette=self.palette,
+                   legend_loc='on data', legend_fontoutline=4, show=False, frameon=False,na_in_legend=False,
+                   s=self.dotsize, save=f"{self.tool}_pacmap_cluster_legend_on_data.pdf")
+
+    def plot_features_pacmap(self):
+        """Plots PACMAPs for each feature in feattoplot (except 'cluster')."""
+        for feature in self.feattoplot:
+            if feature == "cluster" or len(self.adata.obs[feature].unique()) <= 1:
+                continue
+            sc.pl.umap(self.adata, color=feature, title="PACMAP Plot", legend_fontoutline=2,
+                       show=False, frameon=False, s=self.dotsize,na_in_legend=False,
+                       save=f"{self.tool}_pacmap_{feature}.pdf")
+
+    def plot_feature_groups_pacmap(self):
+        """Plots grouped PACMAPs for each feature in feattoplot, highlighting unique categories."""
+        for feature in self.feattoplot:
+            if feature == "cluster" or len(self.adata.obs[feature].unique()) <= 1:
+                continue
+            for group in self.adata.obs[feature].unique():
+                sc.pl.umap(self.adata, color=feature, groups=[group], title="PACMAP Plot",
+                           legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,na_in_legend=False,
+                           save=f"{feature}_{group}_pacmap.pdf")
+
+    def scale_data_and_plot_expression_pacmap(self):
+        """Scales adata.X, stores it in a new layer, and plots PACMAPs for expression levels."""
+        self.scale_data()
+        self.plot_expression_layer_pacmap("scaled01")
+
+    def scale_data(self):
+        """Scales adata.X to the range [0,1] and stores in a new layer."""
+        scaler = MinMaxScaler(feature_range=(0, 1))
+        self.adata.layers['scaled01'] = scaler.fit_transform(self.adata.X)
+
+    def plot_expression_layer_pacmap(self, layer):
+        """Plots PACMAPs for each gene in adata.var_names, colored by expression in the given layer."""
+        sc.settings.figdir = self.PACMAP_subfolder2
+        for gene in self.adata.var_names:
+            sc.pl.umap(self.adata, color=gene, title=gene, layer=layer, cmap='turbo',na_in_legend=False,
+                       legend_fontoutline=1, show=False, frameon=False, s=self.dotsize,
+                       save=f"{gene}_pacmap.pdf")
+
+    def plot_pca(self):
+        """
+        Function to perform PCA on aggregated data by features specified in self.feattoplot,
+        color-coded by each feature and with a legend.
+        Returns: PCA plot showing the distribution of samples based on principal components.
+        """
+        features_to_plot = self.feattoplot
+        pca_folder = os.path.join(self.output_folder, "PCA")
+        self.createdir(pca_folder)
+
+        for feature in features_to_plot:
+            # Ensure the feature is present in obs
+            if feature not in self.adata.obs.columns:
+                print(f"Skipping PCA for {feature} as it is not in adata.obs.")
+                continue
+            if feature=="cluster":
+                continue
+
+            # Convert adata to a DataFrame for easier manipulation
+            data_df = pd.DataFrame(self.adata.X.toarray() if hasattr(self.adata.X, 'toarray') else self.adata.X,
+                                   index=self.adata.obs.index, columns=self.adata.var_names)
+
+            # Add the feature column to the DataFrame
+            data_df[feature] = self.adata.obs[feature]
+
+            # Group data by the specified feature and calculate the mean
+            grouped_data = data_df.groupby(feature).mean()
+
+            # Check if there are at least two rows in grouped_data to perform PCA
+            if grouped_data.shape[0] < 2:
+                self.log.info(f"Skipping PCA for {feature} as there is only one group.")
+                continue
+
+            # Perform PCA
+            pca = PCA(n_components=2)
+            pca_result = pca.fit_transform(grouped_data)
+
+            # Create a DataFrame for PCA results
+            pca_df = pd.DataFrame(pca_result, columns=['PC1', 'PC2'])
+            pca_df[feature] = grouped_data.index
+
+            # Define colors for each category in the feature
+            unique_categories = pca_df[feature].unique()
+            # colors = plt.cm.get_cmap('tab10', len(unique_categories))
+            colors = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
+
+            # Plotting the PCA result
+            plt.figure(figsize=(8, 6))
+            for i, category in enumerate(unique_categories):
+                category_data = pca_df[pca_df[feature] == category]
+                plt.scatter(category_data['PC1'], category_data['PC2'], label=str(category),
+                            color=colors(i), alpha=0.7, s=50)
+
+            plt.title(f'PCA of Bulk Aggregated Data by {feature}')
+            plt.xlabel('Principal Component 1')
+            plt.ylabel('Principal Component 2')
+            plt.legend(title=feature, bbox_to_anchor=(1.05, 1), loc='upper left')
+            plt.grid(False)
+
+            # Save the plot as PDF
+            plt.savefig(os.path.join(pca_folder, f"PCA_{feature}.pdf"), dpi=self.dpi, bbox_inches='tight', format="pdf")
+            plt.close()
+
+

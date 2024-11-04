@@ -267,7 +267,7 @@ class Clustering:
             X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
 
             # Train a RandomForest classifier
-            self.log.info("Training RandomForest classifier for SHAP.")
+            print("Training RandomForest classifier for SHAP.")
             model = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=self.thread)
             model.fit(X_train, y_train)
 
@@ -277,7 +277,7 @@ class Clustering:
 
         try:
             # Create a fasttreeshap explainer for the model
-            self.log.info("Creating fasttreeshap explainer and computing SHAP values.")
+            print("Creating fasttreeshap explainer and computing SHAP values.")
             explainer = fasttreeshap.TreeExplainer(model, algorithm='auto', n_jobs=self.thread)
 
             # Compute SHAP values for the test set
@@ -289,7 +289,7 @@ class Clustering:
 
         try:
             # Plot and save summary of SHAP values for all clusters
-            self.log.info("Generating and saving SHAP summary plot.")
+            print("Generating and saving SHAP summary plot.")
 
             # Let SHAP manage colors automatically
             # shap.summary_plot(shap_values, X_test, feature_names=self.adata.var_names, show=False)
@@ -311,7 +311,7 @@ class Clustering:
             plt.close()
 
             # Save SHAP summary plots for individual clusters
-            self.log.info("Saving SHAP plots for individual clusters.")
+            print("Saving SHAP plots for individual clusters.")
             unique_clusters = np.unique(y_test)
             for i, cluster in enumerate(unique_clusters):
                 cluster_label = f"Cluster_{cluster}"  # Use actual cluster number
@@ -324,7 +324,7 @@ class Clustering:
                 plt.savefig(f"{self._folder}/shap_summary_{cluster_label}.pdf", format='pdf', facecolor='white')
                 plt.close()
 
-            self.log.info("SHAP explainability completed and plots saved.")
+            print("SHAP explainability completed and plots saved.")
 
         except Exception as e:
             self.log.error(f"Error during SHAP plotting or saving: {e}")

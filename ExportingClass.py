@@ -146,12 +146,27 @@ class Exporting:
         except FileNotFoundError:
             pass
 
+    def _remove_tmp_file(self):
+        """
+        Check if tmp.csv exists in the output folder and remove it if it does.
+        """
+        tmp_file_path = os.path.join(self.output_folder, "tmp.csv")
+        if os.path.exists(tmp_file_path):
+            os.remove(tmp_file_path)
+        else:
+            pass
+
     def _cleanup_files(self):
         """
         Clean up intermediate and concatenated files.
         """
+        # Check and remove tmp.csv if it exists
+        self._remove_tmp_file()
+
         try:
-            os.remove(os.path.join(self.output_folder, f"{self.analysis_name}_ConcatenatedCells_concatenate_after_QC.fcs"))
+            os.remove(
+                os.path.join(self.output_folder, f"{self.analysis_name}_ConcatenatedCells_concatenate_after_QC.fcs"))
             os.remove(os.path.join(self.output_folder, f"{self.analysis_name}_ConcatenatedCells.fcs"))
         except FileNotFoundError:
             pass
+

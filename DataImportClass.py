@@ -80,6 +80,7 @@ class DataImporter:
         :param csv_list: List of CSV/FCS file paths.
         :return: Concatenated AnnData object and markers order.
         """
+        self.log.info("PART 1")
         self.log.info("Files concatenation")
         pandas_df_list = []  # List to hold individual DataFrames
 
@@ -134,6 +135,7 @@ class DataImporter:
 
         # Perform outlier removal if the flag is set to True
         if self.remove_outliers:
+            self.log.info("Part 1")
             self.log.info("Outlier removal is enabled. Performing outlier detection and removal.")
             self.adata = self.remove_outliers_method(self.adata, threshold=self.outlier_threshold)
 
@@ -289,6 +291,6 @@ class DataImporter:
                     # Add the new column name to the list
                     col_list.append(new_col_name)
 
-        self.log.info("New combination columns created in obs for all valid 2- and 3-feature combinations.")
+        # self.log.info("New combination columns created in obs for all valid 2- and 3-feature combinations.")
 
         return col_list

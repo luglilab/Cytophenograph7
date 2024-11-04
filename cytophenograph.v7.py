@@ -148,16 +148,17 @@ def main():
                 output_folder=options.output_folder,
                 tool=options.clustering,
                 runtime=options.runtime,
-                analysis_name=options.analysis_name
+                analysis_name=options.analysis_name,
+                feattoplot=DictInfo["featuresplotted"]
             )
             visualization.generation_concatenate()
             visualization.plot_umap()
-            visualization.plot_umap_expression()
             visualization.plot_frequency()
             visualization.plot_frequency_ptz()
             visualization.plot_cell_clusters()
             visualization.plot_cell_obs()
             visualization.matrixplot()
+            visualization.plot_pca()
 
             # Perform trajectory analysis if specified
             if options.trajectory_analysis:
