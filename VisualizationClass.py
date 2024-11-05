@@ -124,11 +124,11 @@ class Visualization:
         """Plots and saves UMAPs with clustering information."""
         sc.pl.umap(self.adata, color="pheno_leiden", title="UMAP Plot", palette=self.palette,
                    legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,
-                   save=f"{self.tool}_cluster.pdf")
+                   save=f"{self.tool}_cluster_{self.dimensionality_reduction.lower()}.pdf")
 
         sc.pl.umap(self.adata, color="pheno_leiden", title="UMAP Plot", palette=self.palette,
                    legend_loc='on data', legend_fontoutline=4, show=False, frameon=False,
-                   s=self.dotsize, save=f"{self.tool}_cluster_legend_on_data.pdf")
+                   s=self.dotsize, save=f"{self.tool}_cluster_legend_on_data_{self.dimensionality_reduction.lower()}.pdf")
 
     def plot_features(self):
         """Plots UMAPs for each feature in feattoplot (except 'cluster')."""
@@ -487,11 +487,11 @@ class Visualization:
         """Plots and saves PACMAP embeddings with clustering information."""
         sc.pl.umap(self.adata, color="pheno_leiden", title="PACMAP Plot", palette=self.palette,
                    legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,na_in_legend=False,
-                   save=f"pacmap_cluster_{self.tool}.pdf")
+                   save=f"{self.dimensionality_reduction.lower()}_cluster_{self.tool}.pdf")
 
         sc.pl.umap(self.adata, color="pheno_leiden", title="PACMAP Plot", palette=self.palette,
                    legend_loc='on data', legend_fontoutline=4, show=False, frameon=False,na_in_legend=False,
-                   s=self.dotsize, save=f"pacmap_cluster_legend_on_data_{self.tool}.pdf")
+                   s=self.dotsize, save=f"{self.dimensionality_reduction.lower()}_cluster_legend_on_data_{self.tool}.pdf")
 
     def plot_features_pacmap(self):
         """Plots PACMAPs for each feature in feattoplot (except 'cluster')."""
@@ -500,7 +500,7 @@ class Visualization:
                 continue
             sc.pl.umap(self.adata, color=feature, title="PACMAP Plot", legend_fontoutline=2,
                        show=False, frameon=False, s=self.dotsize,na_in_legend=False,
-                       save=f"pacmap_{self.tool}_{feature}.pdf")
+                       save=f"{self.tool}_{feature}_{self.dimensionality_reduction.lower()}.pdf")
 
     def plot_feature_groups_pacmap(self):
         """Plots grouped PACMAPs for each feature in feattoplot, highlighting unique categories."""
@@ -510,7 +510,7 @@ class Visualization:
             for group in self.adata.obs[feature].unique():
                 sc.pl.umap(self.adata, color=feature, groups=[group], title="PACMAP Plot",
                            legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,na_in_legend=False,
-                           save=f"{feature}_{group}_pacmap.pdf")
+                           save=f"{feature}_{group}_{self.dimensionality_reduction.lower()}.pdf")
 
     def scale_data_and_plot_expression_pacmap(self):
         """Scales adata.X, stores it in a new layer, and plots PACMAPs for expression levels."""
@@ -528,7 +528,7 @@ class Visualization:
         for gene in self.adata.var_names:
             sc.pl.umap(self.adata, color=gene, title=gene, layer=layer, cmap='turbo',na_in_legend=False,
                        legend_fontoutline=1, show=False, frameon=False, s=self.dotsize,
-                       save=f"pacmap_{gene}.pdf")
+                       save=f"{gene}_{self.dimensionality_reduction.lower()}.pdf")
 
     def plot_pca(self):
         """
@@ -574,7 +574,7 @@ class Visualization:
             # Define colors for each category in the feature
             unique_categories = pca_df[feature].unique()
             # colors = plt.cm.get_cmap('tab10', len(unique_categories))
-            colors = sns.color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
+            colors = sns.color_palette("husl", len(unique_categories))
 
             # Plotting the PCA result
             plt.figure(figsize=(8, 6))
@@ -602,9 +602,6 @@ class Visualization:
             if not os.path.isdir(folder_path):
                 print(f"The folder '{folder_path}' does not exist. Skipping.")
                 continue
-
-            print(f"Processing folder: {folder_path}")
-
             # Iterate through all files in the folder
             for filename in os.listdir(folder_path):
                 # Check if the file is a PDF and contains the string to remove

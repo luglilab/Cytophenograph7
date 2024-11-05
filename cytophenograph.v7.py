@@ -174,7 +174,8 @@ def main():
                     output_folder=options.output_folder,
                     tool='Phenograph',
                     runtime=options.runtime,
-                    analysis_name=options.analysis_name
+                    analysis_name=options.analysis_name,
+                    feattoplot=DictInfo["featuresplotted"]
                 )
                 trajectory.seed_elastic_principal_graph()
                 trajectory.elastic_principal_graph()

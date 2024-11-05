@@ -10,28 +10,30 @@ import seaborn as sns
 import pylab as plt
 import matplotlib as mpl
 import warnings
-from pandas.api.types import is_string_dtype,is_numeric_dtype
+from pandas.api.types import is_string_dtype, is_numeric_dtype
 from copy import deepcopy
 import itertools
-from scipy.spatial import distance,cKDTree
+from scipy.spatial import distance, cKDTree
 from scipy import interpolate
 from scipy.signal import savgol_filter
 from sklearn.metrics.pairwise import pairwise_distances_argmin_min
 import math
 from matplotlib.patches import Polygon
+
 warnings.filterwarnings("ignore")
-from palette import palette28, palette102
+from seaborn import color_palette
+
+
 # === StreamTrajectory Class ===
 
 class StreamTrajectory:
 
+    # === Initialization and Setup Methods ===
 
-# === Initialization and Setup Methods ===
-
-# === StreamTrajectory Class ===
+    # === StreamTrajectory Class ===
 
     # === Initialization and Setup Methods ===
-    def __init__(self, adata, output_folder, tool, runtime,analysis_name):
+    def __init__(self, adata, output_folder, tool, runtime, analysis_name, feattoplot):
         """
         Initialize the StreamTrajectory class.
 
@@ -44,17 +46,16 @@ class StreamTrajectory:
         self.output_folder = output_folder
         self.typeclustering = tool
         self.Trajectory_folder = "/".join([self.output_folder, "Trajectory"])
-        self.createdir(self.Trajectory_folder )
+        self.createdir(self.Trajectory_folder)
         self.runtime = runtime
         self.analysis_name = analysis_name
         self.figsize = (7, 7)
-        self.palette28 = palette28
-        self.palette102 = palette102
+        self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
+        self.feattoplot = feattoplot
         self.epg_nodes_pos = None
-        self.dimensionality_reduction= "X_umap"
+        self.dimensionality_reduction = "X_umap"
 
-
-# === Output Folder Management ===
+    # === Output Folder Management ===
 
     def createdir(self, directory):
         """
@@ -64,8 +65,7 @@ class StreamTrajectory:
         if not os.path.exists(directory):
             os.makedirs(directory)
 
-
-# === Gini Gene Selection ===
+    # === Gini Gene Selection ===
 
     def select_gini_genes(self, loess_frac=0.1, percentile=95, n_genes=None,
                           save_fig=False, fig_name='gini_vs_max.pdf', fig_path=None,
@@ -81,8 +81,8 @@ class StreamTrajectory:
             self.adata.var['gini'] = gini_values
 
         gini_values = self.adata.var['gini']
-        max_genes = np.max(self.adata.X, axis = 0)
-        loess_fitted = lowess(gini_values, max_genes, return_sorted = False, frac = loess_frac)
+        max_genes = np.max(self.adata.X, axis=0)
+        loess_fitted = lowess(gini_values, max_genes, return_sorted=False, frac=loess_frac)
         residuals = gini_values - loess_fitted
 
         if n_genes is None:
@@ -93,21 +93,20 @@ class StreamTrajectory:
 
         self.adata.uns['gini_genes'] = self.adata.var_names[id_gini_genes]
         print(f'{len(id_gini_genes)} Gini genes are selected.')
-        fig = plt.figure(figsize = fig_size)
-        plt.scatter(max_genes, gini_values, s = 5, alpha = 0.2, zorder = 1, color = '#6baed6')
-        plt.scatter(max_genes[id_gini_genes], gini_values[id_gini_genes], s = 5, alpha = 0.9, zorder = 2,
-                    color = '#EC4E4E')
-        plt.plot(np.sort(max_genes), loess_fitted[np.argsort(max_genes)], linewidth = 3, zorder = 3, color = '#3182bd')
+        fig = plt.figure(figsize=fig_size)
+        plt.scatter(max_genes, gini_values, s=5, alpha=0.2, zorder=1, color='#6baed6')
+        plt.scatter(max_genes[id_gini_genes], gini_values[id_gini_genes], s=5, alpha=0.9, zorder=2,
+                    color='#EC4E4E')
+        plt.plot(np.sort(max_genes), loess_fitted[np.argsort(max_genes)], linewidth=3, zorder=3, color='#3182bd')
         plt.xlabel('Max Gene Expression')
         plt.ylabel('Gini Coefficient')
-        plt.tight_layout(pad = pad, h_pad = h_pad, w_pad = w_pad)
+        plt.tight_layout(pad=pad, h_pad=h_pad, w_pad=w_pad)
 
         if save_fig:
-            plt.savefig(os.path.join(fig_path, fig_name), pad_inches = 1, bbox_inches = 'tight')
+            plt.savefig(os.path.join(fig_path, fig_name), pad_inches=1, bbox_inches='tight')
             plt.close(fig)
 
-
-# === Plotting Methods ===
+    # === Plotting Methods ===
 
     def plot_branches(self, n_components=None, comp1=0, comp2=1, comp3=2,
                       key_graph='epg', fig_size=None, pad=1.08, h_pad=1.0,  # Added h_pad here
@@ -133,34 +132,34 @@ class StreamTrajectory:
         ft_node_pos = nx.get_node_attributes(flat_tree, 'pos')
         epg_node_pos = nx.get_node_attributes(epg, 'pos')
 
-        fig = plt.figure(figsize = fig_size)
-        ax_i = fig.add_subplot(1, 1, 1, projection = '3d' if n_components == 3 else None)
+        fig = plt.figure(figsize=fig_size)
+        ax_i = fig.add_subplot(1, 1, 1, projection='3d' if n_components == 3 else None)
 
         for edge_i in flat_tree.edges():
             branch_i_pos = np.array([epg_node_pos[i] for i in flat_tree.edges[edge_i]['nodes']])
-            ax_i.plot(branch_i_pos[:, comp1], branch_i_pos[:, comp2], color = 'black')
+            ax_i.plot(branch_i_pos[:, comp1], branch_i_pos[:, comp2], color='black')
 
         if show_text:
             for node_i in epg.nodes():
                 ax_i.text(epg_node_pos[node_i][comp1], epg_node_pos[node_i][comp2], node_i,
-                          color = 'black', fontsize = 0.8 * mpl.rcParams['font.size'], ha = 'left', va = 'bottom')
+                          color='black', fontsize=0.8 * mpl.rcParams['font.size'], ha='left', va='bottom')
 
-        ax_i.set_xlabel('Dim' + str(comp1 + 1), labelpad = -5, rotation = -15)
-        ax_i.set_ylabel('Dim' + str(comp2 + 1), labelpad = 0, rotation = 45)
+        ax_i.set_xlabel('Dim' + str(comp1 + 1), labelpad=-5, rotation=-15)
+        ax_i.set_ylabel('Dim' + str(comp2 + 1), labelpad=0, rotation=45)
 
         if n_components == 3:
-            ax_i.set_zlabel('Dim' + str(comp3 + 1), labelpad = 5, rotation = 90)
-            ax_i.locator_params(axis = 'z', nbins = 4)
+            ax_i.set_zlabel('Dim' + str(comp3 + 1), labelpad=5, rotation=90)
+            ax_i.locator_params(axis='z', nbins=4)
 
-        ax_i.locator_params(axis = 'x', nbins = 4)
-        ax_i.locator_params(axis = 'y', nbins = 4)
-        ax_i.tick_params(axis = "x", pad = -4)
-        ax_i.tick_params(axis = "y", pad = -1)
+        ax_i.locator_params(axis='x', nbins=4)
+        ax_i.locator_params(axis='y', nbins=4)
+        ax_i.tick_params(axis="x", pad=-4)
+        ax_i.tick_params(axis="y", pad=-1)
 
-        plt.tight_layout(pad = pad, h_pad = h_pad)  # Correct usage of h_pad now
+        plt.tight_layout(pad=pad, h_pad=h_pad)  # Correct usage of h_pad now
 
         if save_fig:
-            plt.savefig(os.path.join(fig_path, fig_name), pad_inches = 1, bbox_inches = 'tight')
+            plt.savefig(os.path.join(fig_path, fig_name), pad_inches=1, bbox_inches='tight')
             plt.close(fig)
 
     def extract_branches(self, epg):
@@ -200,7 +199,7 @@ class StreamTrajectory:
         dict_nodes_label = dict()
         for i, node in enumerate(nodes):
             dict_nodes_label[node] = 'S' + str(i)
-        nx.set_node_attributes(flat_tree, values = dict_nodes_label, name = 'label')
+        nx.set_node_attributes(flat_tree, values=dict_nodes_label, name='label')
         dict_branches_color = dict()
         dict_branches_len = dict()
         dict_branches_nodes = dict()
@@ -210,16 +209,16 @@ class StreamTrajectory:
             dict_branches_len[x] = dict_branches[x]['len']
             dict_branches_nodes[x] = dict_branches[x]['nodes']
             dict_branches_id[x] = dict_branches[x]['id']
-        nx.set_edge_attributes(flat_tree, values = dict_branches_nodes, name = 'nodes')
-        nx.set_edge_attributes(flat_tree, values = dict_branches_id, name = 'id')
-        nx.set_edge_attributes(flat_tree, values = dict_branches_color, name = 'color')
-        nx.set_edge_attributes(flat_tree, values = dict_branches_len, name = 'len')
+        nx.set_edge_attributes(flat_tree, values=dict_branches_nodes, name='nodes')
+        nx.set_edge_attributes(flat_tree, values=dict_branches_id, name='id')
+        nx.set_edge_attributes(flat_tree, values=dict_branches_color, name='color')
+        nx.set_edge_attributes(flat_tree, values=dict_branches_len, name='len')
         return flat_tree
 
-# === Elastic Principal Graph Methods ===
+    # === Elastic Principal Graph Methods ===
 
     def seed_elastic_principal_graph(self, init_nodes_pos=None, init_edges=None, damping=0.75,
-                                     pref_perc=50,n_neighbors=50, nb_pct=None,
+                                     pref_perc=50, n_neighbors=50, nb_pct=None,
                                      emb='X_umap'):
         """Seeding the initial elastic principal graph."""
 
@@ -250,10 +249,10 @@ class StreamTrajectory:
         epg.add_nodes_from(range(self.epg_nodes_pos.shape[0]))
         epg.add_edges_from(epg_edges)
         dict_nodes_pos = {i: x for i, x in enumerate(self.epg_nodes_pos)}
-        nx.set_node_attributes(epg, values = dict_nodes_pos, name = 'pos')
+        nx.set_node_attributes(epg, values=dict_nodes_pos, name='pos')
         dict_branches = self.extract_branches(epg)
         flat_tree = self.construct_flat_tree(dict_branches)
-        nx.set_node_attributes(flat_tree, values = {x: dict_nodes_pos[x] for x in flat_tree.nodes()}, name = 'pos')
+        nx.set_node_attributes(flat_tree, values={x: dict_nodes_pos[x] for x in flat_tree.nodes()}, name='pos')
         self.adata.uns['epg'] = deepcopy(epg)
         self.adata.uns['flat_tree'] = deepcopy(flat_tree)
         self.adata.uns['seed_epg'] = deepcopy(epg)
@@ -286,7 +285,7 @@ class StreamTrajectory:
                 try:
                     br_nodes_pos = np.array([dict_nodes_pos[n] for n in nodes])
                     dict_branches[br_key]['len'] = sum(
-                        np.sqrt(((br_nodes_pos[:-1, :] - br_nodes_pos[1:, :]) ** 2).sum(axis = 1)))
+                        np.sqrt(((br_nodes_pos[:-1, :] - br_nodes_pos[1:, :]) ** 2).sum(axis=1)))
                     dict_branches[br_key]['color'] = sns_palette[i]
                 except KeyError as e:
                     print(f"KeyError: Node {e} not found in dict_nodes_pos")
@@ -300,11 +299,11 @@ class StreamTrajectory:
         epg = self.adata.uns['epg']
         dict_nodes_pos = nx.get_node_attributes(epg, 'pos')
         nodes_pos = np.empty((0, input_data.shape[1]))
-        nodes = np.empty((0, 1), dtype = int)
+        nodes = np.empty((0, 1), dtype=int)
         for key in dict_nodes_pos.keys():
             nodes_pos = np.vstack((nodes_pos, dict_nodes_pos[key]))
             nodes = np.append(nodes, key)
-        indices = pairwise_distances_argmin_min(input_data, nodes_pos, axis = 1, metric = 'euclidean')[0]
+        indices = pairwise_distances_argmin_min(input_data, nodes_pos, axis=1, metric='euclidean')[0]
         x_node = nodes[indices]
         self.adata.obs['node'] = x_node
         flat_tree = self.adata.uns['flat_tree']
@@ -346,8 +345,8 @@ class StreamTrajectory:
         return None
 
     def project_point_to_line_segment_matrix(self, XP, p):
-        XP = np.array(XP, dtype = float)
-        p = np.array(p, dtype = float)
+        XP = np.array(XP, dtype=float)
+        p = np.array(p, dtype=float)
         AA = XP[:-1, :]
         BB = XP[1:, :]
         AB = (BB - AA)
@@ -369,11 +368,12 @@ class StreamTrajectory:
         flat_tree = self.adata.uns['flat_tree']
         dict_edge_len = nx.get_edge_attributes(flat_tree, 'len')
         # Clear any previous pseudotime columns in self.adata.obs
-        self.adata.obs = self.adata.obs[self.adata.obs.columns.drop(list(self.adata.obs.filter(regex = '_pseudotime')))].copy()
+        self.adata.obs = self.adata.obs[
+            self.adata.obs.columns.drop(list(self.adata.obs.filter(regex='_pseudotime')))].copy()
         for root_node in flat_tree.nodes():
-            df_pseudotime = pd.Series(index = self.adata.obs.index)
-            list_bfs_edges = list(nx.bfs_edges(flat_tree, source = root_node))
-            dict_bfs_predecessors = dict(nx.bfs_predecessors(flat_tree, source = root_node))
+            df_pseudotime = pd.Series(index=self.adata.obs.index)
+            list_bfs_edges = list(nx.bfs_edges(flat_tree, source=root_node))
+            dict_bfs_predecessors = dict(nx.bfs_predecessors(flat_tree, source=root_node))
             for edge in list_bfs_edges:
                 list_pre_edges = []
                 pre_node = edge[0]
@@ -393,8 +393,7 @@ class StreamTrajectory:
 
         return None
 
-
-# === Elastic Principal Graph Methods ===
+    # === Elastic Principal Graph Methods ===
 
     def elastic_principal_graph(self, epg_n_nodes=50, incr_n_nodes=30,
                                 epg_alpha=0.01, epg_mu=0.05, epg_lambda=0.05,
@@ -422,12 +421,12 @@ class StreamTrajectory:
 
         input_data = self.adata.obsm[self.dimensionality_reduction]
         print('Learning elastic principal graph...')
-        pg_obj = elpigraph.computeElasticPrincipalTree(input_data, NumNodes = epg_n_nodes,
-                                                       Lambda = epg_lambda, Mu = epg_mu,
-                                                       TrimmingRadius = epg_trimmingradius,
-                                                       alpha = epg_alpha, beta = epg_beta,
-                                                       Do_PCA = False, CenterData = False,
-                                                       n_cores = epg_n_processes)
+        pg_obj = elpigraph.computeElasticPrincipalTree(input_data, NumNodes=epg_n_nodes,
+                                                       Lambda=epg_lambda, Mu=epg_mu,
+                                                       TrimmingRadius=epg_trimmingradius,
+                                                       alpha=epg_alpha, beta=epg_beta,
+                                                       Do_PCA=False, CenterData=False,
+                                                       n_cores=epg_n_processes)
         self.epg_nodes_pos = pg_obj[0]['NodePositions']  # Assuming pg_obj is a list
         epg_edges = pg_obj[0]['Edges']
         edge_indices = epg_edges[0]  # Extract the edge indices
@@ -442,11 +441,11 @@ class StreamTrajectory:
         epg.add_nodes_from(range(self.epg_nodes_pos.shape[0]))
         epg.add_edges_from(epg_edges)  # This should now work without errors
         dict_nodes_pos = {i: x for i, x in enumerate(self.epg_nodes_pos)}
-        nx.set_node_attributes(epg, values = dict_nodes_pos, name = 'pos')
+        nx.set_node_attributes(epg, values=dict_nodes_pos, name='pos')
 
         dict_branches = self.extract_branches(epg)
         flat_tree = self.construct_flat_tree(dict_branches)
-        nx.set_node_attributes(flat_tree, values = {x: dict_nodes_pos[x] for x in flat_tree.nodes()}, name = 'pos')
+        nx.set_node_attributes(flat_tree, values={x: dict_nodes_pos[x] for x in flat_tree.nodes()}, name='pos')
 
         self.adata.uns['epg'] = deepcopy(epg)
         self.adata.uns['ori_epg'] = deepcopy(epg)
@@ -471,8 +470,8 @@ class StreamTrajectory:
 
         # Optionally save the figure
         if save_fig:
-            f, ax = plt.subplots(figsize = fig_size)
-            elpigraph.plot.PlotPG(input_data, pg_obj, Do_PCA = False, show_text = False, ax = ax)
+            f, ax = plt.subplots(figsize=fig_size)
+            elpigraph.plot.PlotPG(input_data, pg_obj, Do_PCA=False, show_text=False, ax=ax)
             plt.savefig(os.path.join(fig_path, fig_name))
             plt.close(f)
 
@@ -505,9 +504,9 @@ class StreamTrajectory:
                 nd_x = ft_node_pos_updated[nd][0] + p_x - ed_x
                 nd_y = ft_node_pos_updated[nd][1] + p_y - ed_y
                 ft_node_pos_updated[nd] = np.array([nd_x, nd_y])
-        nx.set_node_attributes(flat_tree, values = ft_node_pos_updated, name = 'pos_spring')
+        nx.set_node_attributes(flat_tree, values=ft_node_pos_updated, name='pos_spring')
 
-    def add_flat_tree_cell_pos(self,dist_scale):
+    def add_flat_tree_cell_pos(self, dist_scale):
         ## Update the positions of cells on flat tree
         cells_pos = np.empty([self.adata.shape[0], 2])
         flat_tree = self.adata.uns['flat_tree']
@@ -520,14 +519,14 @@ class StreamTrajectory:
             p_x = np.array(self.adata.obs[self.adata.obs['branch_id'] == br_id]['branch_lam'].tolist())
             dist_p = dist_scale * np.array(self.adata.obs[self.adata.obs['branch_id'] == br_id]['branch_dist'].tolist())
             np.random.seed(100)
-            p_y = np.random.choice([1, -1], size = len(p_x)) * dist_p
+            p_y = np.random.choice([1, -1], size=len(p_x)) * dist_p
             # rotation matrix
             ro_angle = np.arctan2((e_pos - s_pos)[1], (e_pos - s_pos)[0])  # counterclockwise angle
             p_x_prime = s_pos[0] + p_x * math.cos(ro_angle) - p_y * math.sin(ro_angle)
             p_y_prime = s_pos[1] + p_x * math.sin(ro_angle) + p_y * math.cos(ro_angle)
             p_pos = np.array((p_x_prime, p_y_prime)).T
             cells_pos[np.where(self.adata.obs['branch_id'] == br_id)[0], :] = [p_pos[i, :].tolist() for i in
-                                                                          range(p_pos.shape[0])]
+                                                                               range(p_pos.shape[0])]
         self.adata.obsm['X_spring'] = cells_pos
 
     def slugify(value):
@@ -544,12 +543,12 @@ class StreamTrajectory:
         root_node = label_to_node[root]
         dict_bfs_pre = dict(nx.bfs_predecessors(flat_tree, root_node))
         dict_bfs_suc = dict(nx.bfs_successors(flat_tree, root_node))
-        dict_edge_shift_dist = self.calculate_shift_distance(root = root, dist_pctl = dist_pctl,
-                                                             preference = preference)
-        dict_path_len = nx.shortest_path_length(flat_tree, source = root_node, weight = 'len')
+        dict_edge_shift_dist = self.calculate_shift_distance(root=root, dist_pctl=dist_pctl,
+                                                             preference=preference)
+        dict_path_len = nx.shortest_path_length(flat_tree, source=root_node, weight='len')
 
         # Initialize DataFrame for cell positions
-        df_cells_pos = pd.DataFrame(index = self.adata.obs.index, columns = ['cells_pos'])
+        df_cells_pos = pd.DataFrame(index=self.adata.obs.index, columns=['cells_pos'])
         dict_edge_pos = {}
         dict_node_pos = {}
 
@@ -572,7 +571,7 @@ class StreamTrajectory:
             np.random.seed(100)
             cells_pos_y = node_pos_st[1] + dist_scale * self.adata.obs.iloc[id_cells]['branch_dist'] * np.random.choice(
                 [1, -1],
-                size =
+                size=
                 id_cells.shape[
                     0])
             cells_pos = np.array((cells_pos_x, cells_pos_y)).T
@@ -620,7 +619,7 @@ class StreamTrajectory:
                 link_edge_pos = np.array([[x_pos, min_y_pos], [x_pos, max_y_pos]])
                 self.adata.uns['stream_' + root]['edges'][(root_node, root_node)] = link_edge_pos
 
-    def calculate_shift_distance(self,root='S0', dist_pctl=95, preference=None):
+    def calculate_shift_distance(self, root='S0', dist_pctl=95, preference=None):
         flat_tree = self.adata.uns['flat_tree']
         dict_label_node = {value: key for key, value in nx.get_node_attributes(flat_tree, 'label').items()}
         root_node = dict_label_node[root]
@@ -636,7 +635,7 @@ class StreamTrajectory:
             preference_nodes = [dict_label_node[x] for x in preference]
         else:
             preference_nodes = None
-        dfs_nodes = self.dfs_nodes_modified(flat_tree, root_node, preference = preference_nodes)
+        dfs_nodes = self.dfs_nodes_modified(flat_tree, root_node, preference=preference_nodes)
         dfs_nodes_copy = deepcopy(dfs_nodes)
         id_leaf = 0
         while (len(dfs_nodes_copy) > 1):
@@ -653,7 +652,7 @@ class StreamTrajectory:
 
     def dfs_nodes_modified(self, tree, source, preference=None):
         visited, stack = [], [source]
-        bfs_tree = nx.bfs_tree(tree, source = source)
+        bfs_tree = nx.bfs_tree(tree, source=source)
         while stack:
             vertex = stack.pop()
             if vertex not in visited:
@@ -662,11 +661,11 @@ class StreamTrajectory:
                 if (preference != None):
                     weights = list()
                     for x in unvisited:
-                        successors = dict(nx.bfs_successors(bfs_tree, source = x))
+                        successors = dict(nx.bfs_successors(bfs_tree, source=x))
                         successors_nodes = list(itertools.chain.from_iterable(successors.values()))
                         weights.append(min([preference.index(s) if s in preference else len(preference) for s in
                                             successors_nodes + [x]]))
-                    unvisited = [x for _, x in sorted(zip(weights, unvisited), reverse = True, key = lambda x: x[0])]
+                    unvisited = [x for _, x in sorted(zip(weights, unvisited), reverse=True, key=lambda x: x[0])]
                 stack.extend(unvisited)
         return visited
 
@@ -723,8 +722,8 @@ class StreamTrajectory:
                 else:
                     y = ymax
                     dy = ymin - ymax
-            annots[loc_str] = ax.arrow(x, y, dx, dy, fc = 'k', ec = 'k', width = lw,
-                                       head_width = head_width, head_length = head_length, **arrow_kwargs)
+            annots[loc_str] = ax.arrow(x, y, dx, dy, fc='k', ec='k', width=lw,
+                                       head_width=head_width, head_length=head_length, **arrow_kwargs)
         return annots
 
     def cal_stream_polygon_string(self, dict_ann, root='S0', preference=None, dist_scale=0.9,
@@ -742,7 +741,7 @@ class StreamTrajectory:
         dict_node_state = nx.get_node_attributes(flat_tree, 'label')
 
         root_node = label_to_node[root]
-        bfs_edges = self.bfs_edges_modified(flat_tree, root_node, preference = preference_nodes)
+        bfs_edges = self.bfs_edges_modified(flat_tree, root_node, preference=preference_nodes)
         bfs_nodes = []
         for x in bfs_edges:
             if x[0] not in bfs_nodes:
@@ -761,15 +760,15 @@ class StreamTrajectory:
             if x in nx.get_edge_attributes(flat_tree, 'id').values():
                 id_cells = np.where(df_stream['branch_id'] == x)[0]
                 df_stream.loc[df_stream.index[id_cells], 'edge'] = pd.Series(
-                    index = df_stream.index[id_cells],
-                    data = [x] * len(id_cells))
+                    index=df_stream.index[id_cells],
+                    data=[x] * len(id_cells))
                 df_stream.loc[df_stream.index[id_cells], 'lam_ordered'] = df_stream.loc[
                     df_stream.index[id_cells], 'branch_lam']
             else:
                 id_cells = np.where(df_stream['branch_id'] == (x[1], x[0]))[0]
                 df_stream.loc[df_stream.index[id_cells], 'edge'] = pd.Series(
-                    index = df_stream.index[id_cells],
-                    data = [x] * len(id_cells))
+                    index=df_stream.index[id_cells],
+                    data=[x] * len(id_cells))
                 df_stream.loc[df_stream.index[id_cells], 'lam_ordered'] = flat_tree.edges[x]['len'] - df_stream.loc[
                     df_stream.index[id_cells], 'branch_lam']
         for ann in list_ann_string:
@@ -790,12 +789,12 @@ class StreamTrajectory:
                     dict_tree[x]['prev'] = bfs_prev[x]
                 if (x in bfs_next.keys()):
                     x_rank = [bfs_nodes.index(x_next) for x_next in bfs_next[x]]
-                    dict_tree[x]['next'] = [y for _, y in sorted(zip(x_rank, bfs_next[x]), key = lambda y: y[0])]
+                    dict_tree[x]['next'] = [y for _, y in sorted(zip(x_rank, bfs_next[x]), key=lambda y: y[0])]
 
             ##shift distance of each branch
             dict_shift_dist = dict()
             # modified depth first search
-            dfs_nodes = self.dfs_nodes_modified(flat_tree, root_node, preference = preference_nodes)
+            dfs_nodes = self.dfs_nodes_modified(flat_tree, root_node, preference=preference_nodes)
             leaves = [n for n, d in flat_tree.degree() if d == 1]
             id_leaf = 0
             dfs_nodes_copy = deepcopy(dfs_nodes)
@@ -815,7 +814,7 @@ class StreamTrajectory:
                 next_nodes = dict_tree[root_node]['next']
                 dict_shift_dist[(root_node, root_node)] = (sum([dict_shift_dist[(root_node, next_node)] for next_node in
                                                                 next_nodes])) / float(len(next_nodes))
-            df_bins = pd.DataFrame(index = list(df_stream['CELL_LABEL'].unique()) + ['boundary', 'center', 'edge'])
+            df_bins = pd.DataFrame(index=list(df_stream['CELL_LABEL'].unique()) + ['boundary', 'center', 'edge'])
             list_paths = self.find_root_to_leaf_paths(flat_tree, root_node)
             max_path_len = self.find_longest_path(list_paths, len_ori)
             size_w = max_path_len / float(factor_num_win)
@@ -833,7 +832,7 @@ class StreamTrajectory:
             min_cellnum = 0  # the minimal cell number in one branch
             min_bin_cellnum = 0  # the minimal cell number in each bin
             dict_edge_filter = dict()  # filter out cells whose total count on one edge is below the min_cellnum
-            df_edge_cellnum = pd.DataFrame(index = df_stream['CELL_LABEL'].unique(), columns = bfs_edges, dtype = float)
+            df_edge_cellnum = pd.DataFrame(index=df_stream['CELL_LABEL'].unique(), columns=bfs_edges, dtype=float)
             for i, edge_i in enumerate(bfs_edges):
                 df_edge_i = df_stream[df_stream.edge == edge_i]
                 cells_kept = df_edge_i.CELL_LABEL.value_counts()[
@@ -852,10 +851,10 @@ class StreamTrajectory:
                                    np.arange(size_w, len_ori[edge_i] + (len_ori[edge_i] / 10 ** 6), step_w)]).T
                 mat_w[-1, -1] = len_ori[edge_i]
                 if (degree_st == 1):
-                    mat_w = np.insert(mat_w, 0, [0, size_w / 2.0], axis = 0)
+                    mat_w = np.insert(mat_w, 0, [0, size_w / 2.0], axis=0)
                 if (degree_end == 1):
                     mat_w = np.insert(mat_w, mat_w.shape[0], [len_ori[edge_i] - size_w / 2.0, len_ori[edge_i]],
-                                      axis = 0)
+                                      axis=0)
                 total_bins = df_bins.shape[1]  # current total number of bins
                 df_bins = df_bins.copy()  # avoid warning "DataFrame is highly fragmented."
                 if (degree_st > 1 and i == 0):
@@ -904,8 +903,8 @@ class StreamTrajectory:
                             df_bins.loc['center', "win" + str(total_bins + i_win)] = np.mean(mat_w[i_win, :])
                     col_wins = ["win" + str(total_bins + i_win) for i_win in range(mat_w.shape[0])]
                     df_bins.loc['edge', col_wins] = pd.Series(
-                        index = col_wins,
-                        data = [[edge_i]] * len(col_wins))
+                        index=col_wins,
+                        data=[[edge_i]] * len(col_wins))
                 df_bins = df_bins.copy()  # avoid warning "DataFrame is highly fragmented."
                 if (max_binnum > 1):
                     id_stack = []
@@ -1137,7 +1136,7 @@ class StreamTrajectory:
                 dict_edge_bd[edge_i] = [df_top_x.iloc[0, id_wins[0]], df_top_x.iloc[0, id_wins[-1]]]
 
             x_smooth = np.unique(
-                np.arange(min(df_base_x.iloc[0, :]), max(df_base_x.iloc[0, :]), step = step_w / 20).tolist() \
+                np.arange(min(df_base_x.iloc[0, :]), max(df_base_x.iloc[0, :]), step=step_w / 20).tolist() \
                 + [max(df_base_x.iloc[0, :])]).tolist()
             x_joints = df_top_x.iloc[0, id_joints].tolist()
             # replace nearest value in x_smooth by x axis of joint points
@@ -1157,7 +1156,7 @@ class StreamTrajectory:
                 for cellname in cell_list_sorted:
                     x_top = df_top_x.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins_top))].tolist()
                     y_top = df_top_y.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins_top))].tolist()
-                    f_top_linear = interpolate.interp1d(x_top, y_top, kind = 'linear')
+                    f_top_linear = interpolate.interp1d(x_top, y_top, kind='linear')
                     x_top_new = [x for x in x_smooth if (x >= x_top[0]) and (x <= x_top[-1])] + [x_top[-1]]
                     x_top_new = np.unique(x_top_new).tolist()
                     y_top_new_linear = f_top_linear(x_top_new)
@@ -1169,7 +1168,7 @@ class StreamTrajectory:
                         dict_smooth_linear[cellname]['top'][edge_i] = pd.DataFrame([np.array(x_top_new)[id_selected], \
                                                                                     np.array(y_top_new_linear)[
                                                                                         id_selected]],
-                                                                                   index = ['x', 'y'])
+                                                                                   index=['x', 'y'])
             for edge_i_base in dict_paths_base.keys():
                 path_i_base = dict_paths_base[edge_i_base]
                 id_wins_base = [i_x for i_x, x in enumerate(df_base_x.loc['edge']) if
@@ -1181,7 +1180,7 @@ class StreamTrajectory:
                 for cellname in cell_list_sorted:
                     x_base = df_base_x.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins_base))].tolist()
                     y_base = df_base_y.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins_base))].tolist()
-                    f_base_linear = interpolate.interp1d(x_base, y_base, kind = 'linear')
+                    f_base_linear = interpolate.interp1d(x_base, y_base, kind='linear')
                     x_base_new = [x for x in x_smooth if (x >= x_base[0]) and (x <= x_base[-1])] + [x_base[-1]]
                     x_base_new = np.unique(x_base_new).tolist()
                     y_base_new_linear = f_base_linear(x_base_new)
@@ -1193,7 +1192,7 @@ class StreamTrajectory:
                         dict_smooth_linear[cellname]['base'][edge_i] = pd.DataFrame([np.array(x_base_new)[id_selected], \
                                                                                      np.array(y_base_new_linear)[
                                                                                          id_selected]],
-                                                                                    index = ['x', 'y'])
+                                                                                    index=['x', 'y'])
 
             # searching for edges which cell exists based on the linear interpolation
             dict_edges_CE = {cellname: [] for cellname in cell_list_sorted}
@@ -1243,7 +1242,7 @@ class StreamTrajectory:
                         x_top = x_top + px.tolist()
                         y_top = y_top + py_top_linear.tolist()
                     x_top_new = x_top
-                    y_top_new = savgol_filter(y_top, 11, polyorder = 1)
+                    y_top_new = savgol_filter(y_top, 11, polyorder=1)
                     for id_node in range(len(path_i_top) - 1):
                         edge_i = (path_i_top[id_node], path_i_top[id_node + 1])
                         edge_i_bd = dict_edge_bd[edge_i]
@@ -1251,7 +1250,7 @@ class StreamTrajectory:
                                        x >= edge_i_bd[0] and x <= edge_i_bd[1]]
                         dict_smooth_new[cellname]['top'][edge_i] = pd.DataFrame([np.array(x_top_new)[id_selected], \
                                                                                  np.array(y_top_new)[id_selected]],
-                                                                                index = ['x', 'y'])
+                                                                                index=['x', 'y'])
 
                 paths_CE_base = dict_paths_CE_base[cellname]
                 for edge_i_base in paths_CE_base.keys():
@@ -1272,7 +1271,7 @@ class StreamTrajectory:
                         x_base = x_base + px.tolist()
                         y_base = y_base + py_base_linear.tolist()
                     x_base_new = x_base
-                    y_base_new = savgol_filter(y_base, 11, polyorder = 1)
+                    y_base_new = savgol_filter(y_base, 11, polyorder=1)
                     for id_node in range(len(path_i_base) - 1):
                         edge_i = (path_i_base[id_node], path_i_base[id_node + 1])
                         edge_i_bd = dict_edge_bd[edge_i]
@@ -1280,7 +1279,7 @@ class StreamTrajectory:
                                        x >= edge_i_bd[0] and x <= edge_i_bd[1]]
                         dict_smooth_new[cellname]['base'][edge_i] = pd.DataFrame([np.array(x_base_new)[id_selected], \
                                                                                   np.array(y_base_new)[id_selected]],
-                                                                                 index = ['x', 'y'])
+                                                                                 index=['x', 'y'])
 
             # find all edges of polygon
             poly_edges = []
@@ -1355,7 +1354,7 @@ class StreamTrajectory:
             dict_extent[ann] = extent
         return dict_verts, dict_extent
 
-    def cal_stream_polygon_numeric(self,dict_ann, root='S0', preference=None, dist_scale=0.5,
+    def cal_stream_polygon_numeric(self, dict_ann, root='S0', preference=None, dist_scale=0.5,
                                    factor_num_win=10, factor_min_win=2.0, factor_width=2.5,
                                    factor_nrow=200, factor_ncol=400,
                                    log_scale=False, factor_zoomin=100.0):
@@ -1371,7 +1370,7 @@ class StreamTrajectory:
         dict_node_state = nx.get_node_attributes(flat_tree, 'label')
 
         root_node = label_to_node[root]
-        bfs_edges = self.bfs_edges_modified(flat_tree, root_node, preference = preference_nodes)
+        bfs_edges = self.bfs_edges_modified(flat_tree, root_node, preference=preference_nodes)
         bfs_nodes = []
         for x in bfs_edges:
             if x[0] not in bfs_nodes:
@@ -1387,15 +1386,15 @@ class StreamTrajectory:
             if x in nx.get_edge_attributes(flat_tree, 'id').values():
                 id_cells = np.where(df_stream['branch_id'] == x)[0]
                 df_stream.loc[df_stream.index[id_cells], 'edge'] = pd.Series(
-                    index = df_stream.index[id_cells],
-                    data = [x] * len(id_cells))
+                    index=df_stream.index[id_cells],
+                    data=[x] * len(id_cells))
                 df_stream.loc[df_stream.index[id_cells], 'lam_ordered'] = df_stream.loc[
                     df_stream.index[id_cells], 'branch_lam']
             else:
                 id_cells = np.where(df_stream['branch_id'] == (x[1], x[0]))[0]
                 df_stream.loc[df_stream.index[id_cells], 'edge'] = pd.Series(
-                    index = df_stream.index[id_cells],
-                    data = [x] * len(id_cells))
+                    index=df_stream.index[id_cells],
+                    data=[x] * len(id_cells))
                 df_stream.loc[df_stream.index[id_cells], 'lam_ordered'] = flat_tree.edges[x]['len'] - df_stream.loc[
                     df_stream.index[id_cells], 'branch_lam']
 
@@ -1419,12 +1418,12 @@ class StreamTrajectory:
                 dict_tree[x]['prev'] = bfs_prev[x]
             if (x in bfs_next.keys()):
                 x_rank = [bfs_nodes.index(x_next) for x_next in bfs_next[x]]
-                dict_tree[x]['next'] = [y for _, y in sorted(zip(x_rank, bfs_next[x]), key = lambda y: y[0])]
+                dict_tree[x]['next'] = [y for _, y in sorted(zip(x_rank, bfs_next[x]), key=lambda y: y[0])]
 
         ##shift distance of each branch
         dict_shift_dist = dict()
         # modified depth first search
-        dfs_nodes = self.dfs_nodes_modified(flat_tree, root_node, preference = preference_nodes)
+        dfs_nodes = self.dfs_nodes_modified(flat_tree, root_node, preference=preference_nodes)
         leaves = [n for n, d in flat_tree.degree() if d == 1]
         id_leaf = 0
         dfs_nodes_copy = deepcopy(dfs_nodes)
@@ -1446,8 +1445,8 @@ class StreamTrajectory:
                                                             next_nodes])) / float(len(next_nodes))
 
         # dataframe of bins
-        df_bins = pd.DataFrame(index = list(df_stream['CELL_LABEL'].unique()) + ['boundary', 'center', 'edge'])
-        dict_ann_df = {ann: pd.DataFrame(index = list(df_stream['CELL_LABEL'].unique())) for ann in list_ann_numeric}
+        df_bins = pd.DataFrame(index=list(df_stream['CELL_LABEL'].unique()) + ['boundary', 'center', 'edge'])
+        dict_ann_df = {ann: pd.DataFrame(index=list(df_stream['CELL_LABEL'].unique())) for ann in list_ann_numeric}
         dict_merge_num = {ann: [] for ann in list_ann_numeric}  # number of merged sliding windows
         list_paths = self.find_root_to_leaf_paths(flat_tree, root_node)
         max_path_len = self.find_longest_path(list_paths, len_ori)
@@ -1467,7 +1466,7 @@ class StreamTrajectory:
         min_cellnum = 0  # the minimal cell number in one branch
         min_bin_cellnum = 0  # the minimal cell number in each bin
         dict_edge_filter = dict()  # filter out cells whose total count on one edge is below the min_cellnum
-        df_edge_cellnum = pd.DataFrame(index = df_stream['CELL_LABEL'].unique(), columns = bfs_edges, dtype = float)
+        df_edge_cellnum = pd.DataFrame(index=df_stream['CELL_LABEL'].unique(), columns=bfs_edges, dtype=float)
 
         for i, edge_i in enumerate(bfs_edges):
             df_edge_i = df_stream[df_stream.edge == edge_i]
@@ -1487,9 +1486,9 @@ class StreamTrajectory:
                                np.arange(size_w, len_ori[edge_i] + (len_ori[edge_i] / 10 ** 6), step_w)]).T
             mat_w[-1, -1] = len_ori[edge_i]
             if (degree_st == 1):
-                mat_w = np.insert(mat_w, 0, [0, size_w / 2.0], axis = 0)
+                mat_w = np.insert(mat_w, 0, [0, size_w / 2.0], axis=0)
             if (degree_end == 1):
-                mat_w = np.insert(mat_w, mat_w.shape[0], [len_ori[edge_i] - size_w / 2.0, len_ori[edge_i]], axis = 0)
+                mat_w = np.insert(mat_w, mat_w.shape[0], [len_ori[edge_i] - size_w / 2.0, len_ori[edge_i]], axis=0)
             total_bins = df_bins.shape[1]  # current total number of bins
 
             df_bins = df_bins.copy()  # avoid warning "DataFrame is highly fragmented."
@@ -1560,8 +1559,8 @@ class StreamTrajectory:
                         df_bins.loc['center', "win" + str(total_bins + i_win)] = np.mean(mat_w[i_win, :])
                 col_wins = ["win" + str(total_bins + i_win) for i_win in range(mat_w.shape[0])]
                 df_bins.loc['edge', col_wins] = pd.Series(
-                    index = col_wins,
-                    data = [[edge_i]] * len(col_wins))
+                    index=col_wins,
+                    data=[[edge_i]] * len(col_wins))
 
             df_bins = df_bins.copy()  # avoid warning "DataFrame is highly fragmented."
             if (max_binnum > 1):
@@ -1820,7 +1819,7 @@ class StreamTrajectory:
             dict_edge_bd[edge_i] = [df_top_x.iloc[0, id_wins[0]], df_top_x.iloc[0, id_wins[-1]]]
 
         x_smooth = np.unique(
-            np.arange(min(df_base_x.iloc[0, :]), max(df_base_x.iloc[0, :]), step = step_w / 20).tolist() \
+            np.arange(min(df_base_x.iloc[0, :]), max(df_base_x.iloc[0, :]), step=step_w / 20).tolist() \
             + [max(df_base_x.iloc[0, :])]).tolist()
         x_joints = df_top_x.iloc[0, id_joints].tolist()
         # replace nearest value in x_smooth by x axis of joint points
@@ -1840,7 +1839,7 @@ class StreamTrajectory:
             for cellname in cell_list_sorted:
                 x_top = df_top_x.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins_top))].tolist()
                 y_top = df_top_y.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins_top))].tolist()
-                f_top_linear = interpolate.interp1d(x_top, y_top, kind = 'linear')
+                f_top_linear = interpolate.interp1d(x_top, y_top, kind='linear')
                 x_top_new = [x for x in x_smooth if (x >= x_top[0]) and (x <= x_top[-1])] + [x_top[-1]]
                 x_top_new = np.unique(x_top_new).tolist()
                 y_top_new_linear = f_top_linear(x_top_new)
@@ -1850,7 +1849,7 @@ class StreamTrajectory:
                     id_selected = [i_x for i_x, x in enumerate(x_top_new) if x >= edge_i_bd[0] and x <= edge_i_bd[1]]
                     dict_smooth_linear[cellname]['top'][edge_i] = pd.DataFrame([np.array(x_top_new)[id_selected], \
                                                                                 np.array(y_top_new_linear)[
-                                                                                    id_selected]], index = ['x', 'y'])
+                                                                                    id_selected]], index=['x', 'y'])
         for edge_i_base in dict_paths_base.keys():
             path_i_base = dict_paths_base[edge_i_base]
             id_wins_base = [i_x for i_x, x in enumerate(df_base_x.loc['edge']) if
@@ -1862,7 +1861,7 @@ class StreamTrajectory:
             for cellname in cell_list_sorted:
                 x_base = df_base_x.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins_base))].tolist()
                 y_base = df_base_y.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins_base))].tolist()
-                f_base_linear = interpolate.interp1d(x_base, y_base, kind = 'linear')
+                f_base_linear = interpolate.interp1d(x_base, y_base, kind='linear')
                 x_base_new = [x for x in x_smooth if (x >= x_base[0]) and (x <= x_base[-1])] + [x_base[-1]]
                 x_base_new = np.unique(x_base_new).tolist()
                 y_base_new_linear = f_base_linear(x_base_new)
@@ -1872,7 +1871,7 @@ class StreamTrajectory:
                     id_selected = [i_x for i_x, x in enumerate(x_base_new) if x >= edge_i_bd[0] and x <= edge_i_bd[1]]
                     dict_smooth_linear[cellname]['base'][edge_i] = pd.DataFrame([np.array(x_base_new)[id_selected], \
                                                                                  np.array(y_base_new_linear)[
-                                                                                     id_selected]], index = ['x', 'y'])
+                                                                                     id_selected]], index=['x', 'y'])
         dict_edges_CE = {cellname: [] for cellname in cell_list_sorted}
         for cellname in cell_list_sorted:
             for edge_i in bfs_edges:
@@ -1919,14 +1918,14 @@ class StreamTrajectory:
                     x_top = x_top + px.tolist()
                     y_top = y_top + py_top_linear.tolist()
                 x_top_new = x_top
-                y_top_new = savgol_filter(y_top, 11, polyorder = 1)
+                y_top_new = savgol_filter(y_top, 11, polyorder=1)
                 for id_node in range(len(path_i_top) - 1):
                     edge_i = (path_i_top[id_node], path_i_top[id_node + 1])
                     edge_i_bd = dict_edge_bd[edge_i]
                     id_selected = [i_x for i_x, x in enumerate(x_top_new) if x >= edge_i_bd[0] and x <= edge_i_bd[1]]
                     dict_smooth_new[cellname]['top'][edge_i] = pd.DataFrame([np.array(x_top_new)[id_selected], \
                                                                              np.array(y_top_new)[id_selected]],
-                                                                            index = ['x', 'y'])
+                                                                            index=['x', 'y'])
 
             paths_CE_base = dict_paths_CE_base[cellname]
             for edge_i_base in paths_CE_base.keys():
@@ -1947,14 +1946,14 @@ class StreamTrajectory:
                     x_base = x_base + px.tolist()
                     y_base = y_base + py_base_linear.tolist()
                 x_base_new = x_base
-                y_base_new = savgol_filter(y_base, 11, polyorder = 1)
+                y_base_new = savgol_filter(y_base, 11, polyorder=1)
                 for id_node in range(len(path_i_base) - 1):
                     edge_i = (path_i_base[id_node], path_i_base[id_node + 1])
                     edge_i_bd = dict_edge_bd[edge_i]
                     id_selected = [i_x for i_x, x in enumerate(x_base_new) if x >= edge_i_bd[0] and x <= edge_i_bd[1]]
                     dict_smooth_new[cellname]['base'][edge_i] = pd.DataFrame([np.array(x_base_new)[id_selected], \
                                                                               np.array(y_base_new)[id_selected]],
-                                                                             index = ['x', 'y'])
+                                                                             index=['x', 'y'])
         poly_edges = []
         dict_tree_copy = deepcopy(dict_tree)
         cur_node = root_node
@@ -2073,7 +2072,7 @@ class StreamTrajectory:
 
     def bfs_edges_modified(self, tree, source, preference=None):
         visited, queue = [], [source]
-        bfs_tree = nx.bfs_tree(tree, source = source)
+        bfs_tree = nx.bfs_tree(tree, source=source)
         predecessors = dict(nx.bfs_predecessors(bfs_tree, source))
         edges = []
         while queue:
@@ -2086,11 +2085,11 @@ class StreamTrajectory:
                 if (preference != None):
                     weights = list()
                     for x in unvisited:
-                        successors = dict(nx.bfs_successors(bfs_tree, source = x))
+                        successors = dict(nx.bfs_successors(bfs_tree, source=x))
                         successors_nodes = list(itertools.chain.from_iterable(successors.values()))
                         weights.append(min([preference.index(s) if s in preference else len(preference) for s in
                                             successors_nodes + [x]]))
-                    unvisited = [x for _, x in sorted(zip(weights, unvisited), reverse = True, key = lambda x: x[0])]
+                    unvisited = [x for _, x in sorted(zip(weights, unvisited), reverse=True, key=lambda x: x[0])]
                 queue.extend(unvisited)
         return edges
 
@@ -2174,8 +2173,8 @@ class StreamTrajectory:
         gene_color_new = np.interp(x_base, x_axis, gene_color)
         y_axis_base = df_base_y.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins))].tolist()
         y_axis_top = df_top_y.loc[cellname, list(map(lambda x: 'win' + str(x), id_wins))].tolist()
-        f_base_linear = interpolate.interp1d(x_axis, y_axis_base, kind = 'linear')
-        f_top_linear = interpolate.interp1d(x_axis, y_axis_top, kind = 'linear')
+        f_base_linear = interpolate.interp1d(x_axis, y_axis_base, kind='linear')
+        f_top_linear = interpolate.interp1d(x_axis, y_axis_top, kind='linear')
         y_base = f_base_linear(x_base)
         y_top = f_top_linear(x_base)
         id_y_base = np.ceil((1 - (y_base - ymin) / (ymax - ymin)) * (im_nrow - 1)).astype(int) + int(
@@ -2205,38 +2204,60 @@ class StreamTrajectory:
                                                                                                 x] + 1))
         return dict_im_array
 
-
-# === Plotting Methods ===
+    # === Plotting Methods ===
 
     def plot_stream_all(self):
-            plot_stream_folder = os.path.join(self.Trajectory_folder, "plot_stream")
-            if not os.path.exists(plot_stream_folder):
-                os.makedirs(plot_stream_folder)
+        plot_stream_folder = os.path.join(self.Trajectory_folder, "plot_stream")
+        os.makedirs(plot_stream_folder, exist_ok=True)
 
-            all_roots = list(set(nx.get_node_attributes(self.adata.uns['flat_tree'],
-                                                        'label').values()))
-            for _ in range(len(all_roots)):
-                root = all_roots[_]
-                plot_root_folder = os.path.join(plot_stream_folder, root)
-                if not os.path.exists(plot_root_folder):
-                    os.makedirs(plot_root_folder)
-                self.adata.obs['pheno_leiden'] = self.adata.obs['pheno_leiden'].astype('str')
-                self.plot_stream(root=root, color=['pheno_leiden'],
-                                 fig_path=plot_root_folder,
-                                 fig_name=f"{self.analysis_name}_{'S' + root[-1] + '_'+ self.typeclustering}.pdf")
-                # Plot pseudotime for the root
-                self.plot_stream(root = root, color = ['S' + root[-1] + '_pseudotime'],
-                                 fig_path = plot_root_folder,
-                                 fig_name = f"{self.analysis_name}_{'S' + root[-1] + '_pseudotime'}.pdf")
-                for feat in ['Cell_type', 'EXP', 'ID', 'Time_point', 'Condition', 'Count']:
-                    if len(self.adata.obs[feat].unique()):
-                        self.plot_stream(root = root, color = [feat],
-                                         fig_path = plot_root_folder,
-                                         fig_name = f"{self.analysis_name}_{root}_{feat}.pdf")
-                for _ in self.adata.var.index:
-                    self.plot_stream(root = root, color = [_],
-                                     fig_path = plot_root_folder,
-                                     fig_name = f"{self.analysis_name}_{'S' + root[-1] + '_'+_}.pdf")
+        # Get unique roots
+        all_roots = list(set(nx.get_node_attributes(self.adata.uns['flat_tree'], 'label').values()))
+        for root in all_roots:
+            plot_root_folder = os.path.join(plot_stream_folder, root)
+            os.makedirs(plot_root_folder, exist_ok=True)
+
+            # Sort pheno_leiden values numerically for correct legend order
+            self.adata.obs['pheno_leiden'] = self.adata.obs['pheno_leiden'].astype(int).astype(str)
+            pheno_order = sorted(self.adata.obs['pheno_leiden'].unique(), key=int)
+            self.adata.obs['pheno_leiden'] = pd.Categorical(self.adata.obs['pheno_leiden'], categories=pheno_order,
+                                                            ordered=True)
+
+            # Plot for pheno_leiden with correct legend order
+            self.plot_stream(
+                root=root,
+                color=['pheno_leiden'],
+                fig_path=plot_root_folder,
+                fig_name=f"{self.analysis_name}_{'S' + root[-1] + '_' + self.typeclustering}.pdf"
+            )
+
+            # Plot pseudotime for the root
+            self.plot_stream(
+                root=root,
+                color=[f'S{root[-1]}_pseudotime'],
+                fig_path=plot_root_folder,
+                fig_name=f"{self.analysis_name}_{'S' + root[-1] + '_pseudotime'}.pdf"
+            )
+
+            # Plot additional features with the sorted legend
+            for feat in self.feattoplot:
+                if feat == "cluster":
+                    continue
+                if feat in self.adata.obs and self.adata.obs[feat].nunique() > 1:
+                    self.plot_stream(
+                        root=root,
+                        color=[feat],
+                        fig_path=plot_root_folder,
+                        fig_name=f"{self.analysis_name}_{root}_{feat}.pdf"
+                    )
+
+            # Plot each gene in the variable index
+            for gene in self.adata.var.index:
+                self.plot_stream(
+                    root=root,
+                    color=[gene],
+                    fig_path=plot_root_folder,
+                    fig_name=f"{self.analysis_name}_{'S' + root[-1] + '_' + gene}.pdf"
+                )
 
     def plot_flat_tree_all(self):
         plot_tree_folder = os.path.join(self.Trajectory_folder, "plot_flat_tree")
@@ -2253,26 +2274,25 @@ class StreamTrajectory:
             self.adata.obs['pheno_leiden'] = self.adata.obs['pheno_leiden'].astype('str')
             self.plot_flat_tree(root=root, color=['pheno_leiden'],
                                 fig_path=plot_root_folder,
-                                fig_name=f"{self.analysis_name}_{'S' + root[-1] + '_'+ self.typeclustering}.pdf")
+                                fig_name=f"{self.analysis_name}_{'S' + root[-1] + '_' + self.typeclustering}.pdf")
             # Plot pseudotime for the root
-            self.plot_flat_tree(root = root, color = ['S' + root[-1] + '_pseudotime'],
-                                fig_path = plot_root_folder,
-                                fig_name = f"{self.analysis_name}_{'S' + root[-1] + '_pseudotime'}.pdf")
+            self.plot_flat_tree(root=root, color=['S' + root[-1] + '_pseudotime'],
+                                fig_path=plot_root_folder,
+                                fig_name=f"{self.analysis_name}_{'S' + root[-1] + '_pseudotime'}.pdf")
             # Plot for 'Cell_type', 'EXP', 'ID', 'Time_point', 'Condition', 'Count' in obs
             for feat in ['Cell_type', 'EXP', 'ID', 'Time_point', 'Condition', 'Count']:
                 if len(self.adata.obs[feat].unique()) > 1:
-                    self.plot_flat_tree(root = root, color = [feat],
-                                        fig_path = plot_root_folder,
-                                        fig_name = f"{self.analysis_name}_{root}_{feat}.pdf")
+                    self.plot_flat_tree(root=root, color=[feat],
+                                        fig_path=plot_root_folder,
+                                        fig_name=f"{self.analysis_name}_{root}_{feat}.pdf")
             # Plot for each gene in var
         plot_tree_gene_folder = os.path.join(plot_tree_folder, "plot_flat_tree_markers")
         if not os.path.exists(plot_tree_gene_folder):
             os.makedirs(plot_tree_gene_folder)
         for gene in self.adata.var.index:
-            self.plot_flat_tree(root = root, color = [gene],
-                                    fig_path = plot_tree_gene_folder,
-                                    fig_name = f"{self.analysis_name}_{gene}.pdf")
-
+            self.plot_flat_tree(root=root, color=[gene],
+                                fig_path=plot_tree_gene_folder,
+                                fig_name=f"{self.analysis_name}_{gene}.pdf")
 
     def plot_stream(self, root='S0', color=None, preference=None, dist_scale=0.3,
                     factor_num_win=10, factor_min_win=2.0, factor_width=2.5, factor_nrow=200, factor_ncol=400,
@@ -2281,322 +2301,119 @@ class StreamTrajectory:
                     fig_colorbar_aspect=30,
                     vmin=None, vmax=None, fig_path=None, fig_name=None,
                     pad=1.08, w_pad=None, h_pad=None):
+        """
+        """
         # Set default fig_path to output_folder if not provided
         if fig_path is None:
             fig_path = self.output_folder
-
         fig_size = self.figsize
-
-        if color is None:
-            color = ['label']
-        ### Remove duplicate keys
-        color = list(dict.fromkeys(color))
-
-        dict_ann = dict()
-        use_turbo = False  # To track if we should use the 'turbo' colormap
+        color = list(dict.fromkeys(color or ['label']))  # Remove duplicate keys
+        dict_ann = {}
+        use_turbo = False  # Track if we should use the 'turbo' colormap
         for ann in color:
             if ann in self.adata.obs.columns:
                 dict_ann[ann] = self.adata.obs[ann]
             elif ann in self.adata.var_names:
                 dict_ann[ann] = self.adata.obs_vector(ann)
-                use_turbo = True  # Set turbo color map for genes from self.adata.var
+                use_turbo = True
             else:
                 raise ValueError(f"Could not find '{ann}' in `self.adata.obs.columns` or `self.adata.var_names`")
-
+        # Prepare flat_tree and root preferences
         flat_tree = self.adata.uns['flat_tree']
-        ft_node_label = nx.get_node_attributes(flat_tree, 'label')
         label_to_node = {value: key for key, value in nx.get_node_attributes(flat_tree, 'label').items()}
         if root not in label_to_node:
             raise ValueError(f"There is no root '{root}'")
-
         preference_nodes = [label_to_node[x] for x in preference] if preference else None
-
-        # Handle legend order
+        # Handle legend order, sorting numerically if the data is categorical
         legend_order = {ann: np.unique(dict_ann[ann]) for ann in color if is_string_dtype(dict_ann[ann])}
-        if fig_legend_order is not None:
-            if not isinstance(fig_legend_order, dict):
-                raise TypeError("`fig_legend_order` must be a dictionary")
-            for ann in fig_legend_order:
-                if ann in legend_order:
-                    legend_order[ann] = fig_legend_order[ann]
-                else:
-                    print(f"'{ann}' is ignored for ordering legend labels due to incorrect name or data type")
-
-        dict_plot = dict()
-
+        for ann in legend_order:
+            legend_order[ann] = sorted(legend_order[ann], key=lambda x: int(x) if x.isdigit() else x)
+        dict_plot = {}
         # For categorical data
-        list_string_type = [k for k, v in dict_ann.items() if is_string_dtype(v)]
-        if len(list_string_type) > 0:
-            dict_verts, dict_extent = self.cal_stream_polygon_string(dict_ann, root = root, preference = preference_nodes,
-                                                                     dist_scale = dist_scale,
-                                                                     factor_num_win = factor_num_win,
-                                                                     factor_min_win = factor_min_win,
-                                                                     factor_width = factor_width, log_scale = log_scale,
-                                                                     factor_zoomin = factor_zoomin)
+        if any(is_string_dtype(v) for v in dict_ann.values()):
+            dict_verts, dict_extent = self.cal_stream_polygon_string(dict_ann, root=root, preference=preference_nodes,
+                                                                     dist_scale=dist_scale,
+                                                                     factor_num_win=factor_num_win,
+                                                                     factor_min_win=factor_min_win,
+                                                                     factor_width=factor_width,
+                                                                     log_scale=log_scale, factor_zoomin=factor_zoomin)
             dict_plot['string'] = [dict_verts, dict_extent]
-
         # For numeric data
-        list_numeric_type = [k for k, v in dict_ann.items() if is_numeric_dtype(v)]
-        if len(list_numeric_type) > 0:
-            verts, extent, ann_order, dict_ann_df, dict_im_array = self.cal_stream_polygon_numeric(dict_ann, root = root,
-                                                                                                   preference = preference_nodes,
-                                                                                                   dist_scale = dist_scale,
-                                                                                                   factor_num_win = factor_num_win,
-                                                                                                   factor_min_win = factor_min_win,
-                                                                                                   factor_width = factor_width,
-                                                                                                   factor_nrow = factor_nrow,
-                                                                                                   factor_ncol = factor_ncol,
-                                                                                                   log_scale = log_scale,
-                                                                                                   factor_zoomin = factor_zoomin)
+        if any(is_numeric_dtype(v) for v in dict_ann.values()):
+            verts, extent, ann_order, dict_ann_df, dict_im_array = self.cal_stream_polygon_numeric(
+                dict_ann, root=root, preference=preference_nodes, dist_scale=dist_scale, factor_num_win=factor_num_win,
+                factor_min_win=factor_min_win, factor_width=factor_width, factor_nrow=factor_nrow,
+                factor_ncol=factor_ncol,
+                log_scale=log_scale, factor_zoomin=factor_zoomin)
             dict_plot['numeric'] = [verts, extent, ann_order, dict_ann_df, dict_im_array]
-
         # Start plotting
         for ann in color:
-            if is_string_dtype(dict_ann[ann]):
-                # Handle color mapping for categorical variables
-                unique_vals = np.unique(dict_ann[ann])
-                num_categories = len(unique_vals)
+            fig, ax = plt.subplots(figsize=fig_size)
 
-                # Choose the right palette
-                if num_categories <= 28:
-                    dict_palette = self.palette28[:num_categories]  # Use palette28 if 28 or fewer categories
-                else:
-                    dict_palette = self.palette102[:num_categories]  # Use palette102 if more than 28 categories
-                # Create color mapping
+            if is_string_dtype(dict_ann[ann]):
+                unique_vals = legend_order[ann]
+                num_categories = len(unique_vals)
+                dict_palette = color_palette("husl", num_categories)
+
                 color_mapping = {str(val): dict_palette[i] for i, val in enumerate(unique_vals)}
                 verts = dict_plot['string'][0][ann]
                 extent = dict_plot['string'][1][ann]
-                xmin = extent['xmin']
-                xmax = extent['xmax']
-                ymin = extent['ymin'] - (extent['ymax'] - extent['ymin']) * 0.1
-                ymax = extent['ymax'] + (extent['ymax'] - extent['ymin']) * 0.1
-
-                fig, ax = plt.subplots(figsize = fig_size)
+                xmin, xmax, ymin, ymax = extent['xmin'], extent['xmax'], extent['ymin'], extent['ymax']
+                ymin -= (ymax - ymin) * 0.1
+                ymax += (ymax - ymin) * 0.1
                 legend_labels = []
-
-                # Plot each category with the corresponding color
                 for ann_i in unique_vals:
                     ann_i_str = str(ann_i)
-                    if ann_i_str in color_mapping:
-                        legend_labels.append(ann_i_str)
-                        verts_cell = verts[ann_i]
-                        polygon = Polygon(verts_cell, closed = True, color = color_mapping[ann_i_str], alpha = 0.8, lw = 0)
-                        ax.add_patch(polygon)
-                    else:
-                        print(f"Warning: Color for '{ann_i}' not found in palette. Using default gray color.")
-                        polygon = Polygon(verts_cell, closed = True, color = 'gray', alpha = 0.8, lw = 0)
-                        ax.add_patch(polygon)
-
-                # Add legend
-                ax.legend(legend_labels, bbox_to_anchor = (1.03, 0.5), loc = 'center left', ncol = fig_legend_ncol,
-                          frameon = False, columnspacing = 0.4, borderaxespad = 0.2, handletextpad = 0.3)
+                    verts_cell = verts[ann_i]
+                    polygon = Polygon(verts_cell, closed=True, color=color_mapping.get(ann_i_str, 'gray'),
+                                      alpha=0.8, lw=0)
+                    ax.add_patch(polygon)
+                    legend_labels.append(ann_i_str)
+                # Add legend with sorted labels
+                ax.legend(legend_labels, bbox_to_anchor=(1.03, 0.5), loc='center left', ncol=fig_legend_ncol,
+                          frameon=False, columnspacing=0.4, borderaxespad=0.2, handletextpad=0.3)
 
             else:
-                # Handle numeric data (continuous)
-                verts = dict_plot['numeric'][0]
-                extent = dict_plot['numeric'][1]
-                ann_order = dict_plot['numeric'][2]
-                dict_ann_df = dict_plot['numeric'][3]
-                dict_im_array = dict_plot['numeric'][4]
-                xmin = extent['xmin']
-                xmax = extent['xmax']
-                ymin = extent['ymin'] - (extent['ymax'] - extent['ymin']) * 0.1
-                ymax = extent['ymax'] + (extent['ymax'] - extent['ymin']) * 0.1
+                verts, extent, ann_order, dict_ann_df, dict_im_array = dict_plot['numeric']
+                xmin, xmax, ymin, ymax = extent['xmin'], extent['xmax'], extent['ymin'], extent['ymax']
+                ymin -= (ymax - ymin) * 0.1
+                ymax += (ymax - ymin) * 0.1
 
-                fig, ax = plt.subplots(figsize = fig_size)
-                cmap = 'turbo' if use_turbo else None  # Use 'turbo' if plotting a gene from self.adata.var
-
+                cmap = 'turbo' if use_turbo else None
                 for ann_i in ann_order:
-                    vmin_i = dict_ann_df[ann].loc[ann_i, :].min() if vmin is None else vmin
-                    vmax_i = dict_ann_df[ann].loc[ann_i, :].max() if vmax is None else vmax
-                    im = ax.imshow(dict_im_array[ann][ann_i], interpolation = 'bicubic',
-                                   extent = [xmin, xmax, ymin, ymax], vmin = vmin_i, vmax = vmax_i, aspect = 'auto',
-                                   cmap = cmap)
-                    verts_cell = verts[ann_i]
-                    clip_path = Polygon(verts_cell, facecolor = 'none', edgecolor = 'none', closed = True)
+                    vmin_i = dict_ann_df[ann].loc[ann_i].min() if vmin is None else vmin
+                    vmax_i = dict_ann_df[ann].loc[ann_i].max() if vmax is None else vmax
+                    im = ax.imshow(dict_im_array[ann][ann_i], interpolation='bicubic', extent=[xmin, xmax, ymin, ymax],
+                                   vmin=vmin_i, vmax=vmax_i, aspect='auto', cmap=cmap)
+                    clip_path = Polygon(verts[ann_i], facecolor='none', edgecolor='none', closed=True)
                     ax.add_patch(clip_path)
                     im.set_clip_path(clip_path)
-                    cbar = plt.colorbar(im, ax = ax, pad = 0.04, fraction = 0.02, aspect = fig_colorbar_aspect)
-                    cbar.ax.locator_params(nbins = 5)
+                    plt.colorbar(im, ax=ax, pad=0.04, fraction=0.02, aspect=fig_colorbar_aspect)
 
                 if use_turbo:
-                    ax.set_title(f'{ann} (intensity)', fontsize = 12)
+                    ax.set_title(f'{ann} (intensity)', fontsize=12)
 
             ax.set_xlim(xmin, xmax)
             ax.set_ylim(ymin, ymax)
-            ax.set_xlabel("pseudotime", labelpad = 2)
+            ax.set_xlabel("pseudotime", labelpad=2)
             ax.spines['left'].set_visible(False)
             ax.spines['right'].set_visible(False)
             ax.spines['top'].set_visible(False)
             ax.get_yaxis().set_visible(False)
-            ax.locator_params(axis = 'x', nbins = 8)
-            ax.tick_params(axis = "x", pad = -1)
+            ax.locator_params(axis='x', nbins=8)
+            ax.tick_params(axis="x", pad=-1)
+            ax.set_title(f'Root: {root}, Color: {ann}', fontsize=14)
 
-            # Set title with root and color
-            ax.set_title(f'Root: {root}, Color: {ann}', fontsize = 14)
-
-            plt.tight_layout(pad = pad, h_pad = h_pad, w_pad = w_pad)
-
-            # Generate fig_name if not provided
-            if fig_name is None:
-                fig_name = f"{root}_{ann}.pdf"
-
-            # Save figure with path
+            plt.tight_layout(pad=pad, h_pad=h_pad, w_pad=w_pad)
+            fig_name = fig_name or f"{root}_{ann}.pdf"
             file_path_S = os.path.join(fig_path, fig_name)
-            if not os.path.exists(os.path.dirname(file_path_S)):
-                os.makedirs(os.path.dirname(file_path_S))
-            plt.savefig(file_path_S, pad_inches = 1, bbox_inches = 'tight', dpi = 100)
+            os.makedirs(os.path.dirname(file_path_S), exist_ok=True)
+            plt.savefig(file_path_S, pad_inches=1, bbox_inches='tight', dpi=100)
             plt.close(fig)
-
-    def plot_flat_tree(self, root='S0', color=None, dist_scale=0.3,
-                       fig_legend_order=None, fig_legend_ncol=1, fig_ncol=3,
-                       vmin=None, vmax=None, fig_path=None, fig_name=None,
-                       pad=1.08, w_pad=None, h_pad=None,
-                       alpha=0.8, dot_size=20):  # Added dot_size parameter
-        """Plot flat tree layout with cells colored by a specified annotation."""
-
-        if fig_path is None:
-            fig_path = self.output_folder
-
-        fig_size = self.figsize
-
-        if color is None:
-            color = ['label']
-        ### Remove duplicate keys
-        color = list(dict.fromkeys(color))
-
-        dict_ann = dict()
-        use_turbo = False  # To track if we should use the 'turbo' colormap for genes
-        for ann in color:
-            if ann in self.adata.obs.columns:
-                dict_ann[ann] = self.adata.obs[ann]
-            elif ann in self.adata.var_names:
-                dict_ann[ann] = self.adata.obs_vector(ann)
-                use_turbo = True  # Set turbo color map for genes from self.adata.var
-            else:
-                raise ValueError(f"Could not find '{ann}' in `self.adata.obs.columns` or `self.adata.var_names`")
-
-        # Add positions of nodes and cells on the flat tree
-        self.add_flat_tree_node_pos()
-        flat_tree = self.adata.uns['flat_tree']
-        self.add_flat_tree_cell_pos(dist_scale)
-
-        # Retrieve node positions and cell positions
-        ft_node_pos = nx.get_node_attributes(flat_tree, 'pos_spring')
-        ft_node_label = nx.get_node_attributes(flat_tree, 'label')
-        df_plot = pd.DataFrame(index = self.adata.obs.index, data = self.adata.obsm['X_spring'],
-                               columns = ['FlatTree1', 'FlatTree2'])
-
-        # Add annotation data to the plot DataFrame
-        for ann in color:
-            df_plot[ann] = dict_ann[ann]
-
-        df_plot_shuf = df_plot.sample(frac = 1, random_state = 100)  # Shuffle for better plotting
-
-        # Handle legend ordering for categorical variables
-        legend_order = {ann: np.unique(df_plot_shuf[ann]) for ann in color if is_string_dtype(df_plot_shuf[ann])}
-        if fig_legend_order is not None:
-            if not isinstance(fig_legend_order, dict):
-                raise TypeError("`fig_legend_order` must be a dictionary")
-            for ann in fig_legend_order:
-                if ann in legend_order:
-                    legend_order[ann] = fig_legend_order[ann]
-                else:
-                    print(f"'{ann}' is ignored for ordering legend labels due to incorrect name or data type")
-
-        dict_plot = dict()
-
-        # For categorical data
-        list_string_type = [k for k, v in dict_ann.items() if is_string_dtype(v)]
-        if len(list_string_type) > 0:
-            dict_plot['string'] = list_string_type
-
-        # For numeric data
-        list_numeric_type = [k for k, v in dict_ann.items() if is_numeric_dtype(v)]
-        if len(list_numeric_type) > 0:
-            dict_plot['numeric'] = list_numeric_type
-
-        # Set up the figure layout
-        fig_ncol = min(fig_ncol, len(color))  # Ensure fig_ncol is initialized and set correctly
-        fig_nrow = int(np.ceil(len(color) / fig_ncol))
-        fig = plt.figure(figsize = (fig_size[0] * fig_ncol * 1.05, fig_size[1] * fig_nrow))
-
-        # Plot for each annotation
-        for i, ann in enumerate(color):
-            ax_i = fig.add_subplot(fig_nrow, fig_ncol, i + 1)
-
-            if is_string_dtype(df_plot[ann]):
-                # Handle color mapping for categorical variables
-                unique_vals = np.unique(df_plot[ann])
-                num_categories = len(unique_vals)
-
-                # Choose the right palette
-                if num_categories <= 28:
-                    dict_palette = self.palette28[:num_categories]  # Use palette28 if 28 or fewer categories
-                else:
-                    dict_palette = self.palette102[:num_categories]  # Use palette102 if more than 28 categories
-                # Create color mapping
-                color_mapping = {str(val): dict_palette[i] for i, val in enumerate(unique_vals)}
-
-                # Categorical variable: apply a color palette
-                sc_i = sns.scatterplot(ax = ax_i,
-                                       x = 'FlatTree1', y = 'FlatTree2',
-                                       hue = ann, hue_order = legend_order[ann],
-                                       data = df_plot_shuf, alpha = alpha, linewidth = 0,
-                                       palette = color_mapping, s = dot_size)  # Adjust dot size here
-
-                legend_handles, legend_labels = ax_i.get_legend_handles_labels()
-                ax_i.legend(handles = legend_handles, labels = legend_labels,
-                            bbox_to_anchor = (1, 0.5), loc = 'center left', ncol = fig_legend_ncol,
-                            frameon = False)
-
-            else:
-                # Continuous variable: use a colormap
-                vmin_i = df_plot[ann].min() if vmin is None else vmin
-                vmax_i = df_plot[ann].max() if vmax is None else vmax
-                cmap = 'turbo' if use_turbo else None  # Use 'turbo' if plotting a gene from self.adata.var
-
-                sc_i = ax_i.scatter(df_plot_shuf['FlatTree1'], df_plot_shuf['FlatTree2'],
-                                    c = df_plot_shuf[ann], vmin = vmin_i, vmax = vmax_i, alpha = alpha, cmap = cmap,
-                                    s = dot_size)
-                cbar = plt.colorbar(sc_i, ax = ax_i, pad = 0.01, fraction = 0.05, aspect = 40)
-                cbar.solids.set_edgecolor("face")
-                cbar.ax.locator_params(nbins = 5)
-
-            # Optionally plot the graph structure (edges) - now always included
-            for edge_i in flat_tree.edges():
-                branch_i_pos = np.array([ft_node_pos[i] for i in edge_i])
-                ax_i.plot(branch_i_pos[:, 0], branch_i_pos[:, 1], c = 'black', alpha = 0.8)
-
-            # Optionally show node labels
-            for node_i in flat_tree.nodes():
-                ax_i.text(ft_node_pos[node_i][0], ft_node_pos[node_i][1], ft_node_label[node_i],
-                          color = 'black', fontsize = 1 * mpl.rcParams['font.size'],
-                          ha = 'left', va = 'bottom')
-
-            # Set axis labels and layout adjustments
-            ax_i.set_xlabel("FlatTree1", labelpad = 2)
-            ax_i.set_ylabel("FlatTree2", labelpad = 0)
-            ax_i.locator_params(axis = 'x', nbins = 5)
-            ax_i.locator_params(axis = 'y', nbins = 5)
-            ax_i.tick_params(axis = "x", pad = -1)
-            ax_i.tick_params(axis = "y", pad = -3)
-
-            # Set title
-            ax_i.set_title(f'Root: {root}, Color: {ann}', fontsize = 14)
-
-        # Tight layout for the whole figure
-        plt.tight_layout(pad = pad, h_pad = h_pad, w_pad = w_pad)
-
-        # Save the figure
-        if fig_name is None:
-            fig_name = f"{self.analysis_name}_{root}_{color[0]}.pdf"
-        plt.savefig(os.path.join(fig_path, fig_name), pad_inches = 1, bbox_inches = 'tight', dpi = 100)
-        plt.close(fig)
 
     def plot_stream_sc(self, root='S0', color=None, dist_scale=0.3, dist_pctl=95,
                        fig_legend_ncol=1, fig_legend_order=None,
-                       vmin=None, vmax=None, alpha=0.8, dot_size=20,fig_name=None,
+                       vmin=None, vmax=None, alpha=0.8, dot_size=20, fig_name=None,
                        pad=1.08, w_pad=None, h_pad=None, fig_path=None):
         """Plot stream using matplotlib and seaborn with palette selection."""
 
@@ -2655,13 +2472,7 @@ class StreamTrajectory:
                 # Handle palette based on the number of categories
                 unique_vals = np.unique(df_plot[ann])
                 num_categories = len(unique_vals)
-
-                # Choose palette based on the number of categories
-                if num_categories <= 28:
-                    palette = self.palette28[:num_categories]  # Use palette28 for 28 or fewer categories
-                else:
-                    palette = self.palette102[:num_categories]  # Use palette102 for more than 28 categories
-
+                palette = color_palette("husl", num_categories)
                 # Seaborn scatterplot for categorical data
                 sc_i = sns.scatterplot(ax=ax_i,
                                        x='pseudotime', y='dist',
@@ -2679,7 +2490,7 @@ class StreamTrajectory:
                     colors_sns_scaled = (255 * colors_sns).astype(int)
                     self.adata.uns[ann + '_color'] = {df_plot_shuf[ann][i]: '#%02x%02x%02x' % (
                         colors_sns_scaled[i][0], colors_sns_scaled[i][1], colors_sns_scaled[i][2])
-                        for i in np.unique(df_plot_shuf[ann], return_index=True)[1]}
+                                                      for i in np.unique(df_plot_shuf[ann], return_index=True)[1]}
             else:
                 # Scatterplot for continuous data
                 vmin_i = df_plot[ann].min() if vmin is None else vmin
@@ -2732,17 +2543,17 @@ class StreamTrajectory:
 
     def clean_uns(self):
 
-            self.adata.obs['branch_id'] = self.adata.obs['branch_id'].astype('str')
-            self.adata.obs['branch_id_alias'] = self.adata.obs['branch_id_alias'].astype('str')
-            # Delete all keys containing 'stream_S'
-            keys_to_delete = [key for key in self.adata.uns.keys() if "stream_S" in key]
-            for key in keys_to_delete:
-                del self.adata.uns[key]
+        self.adata.obs['branch_id'] = self.adata.obs['branch_id'].astype('str')
+        self.adata.obs['branch_id_alias'] = self.adata.obs['branch_id_alias'].astype('str')
+        # Delete all keys containing 'stream_S'
+        keys_to_delete = [key for key in self.adata.uns.keys() if "stream_S" in key]
+        for key in keys_to_delete:
+            del self.adata.uns[key]
 
-            # Delete specific keys
-            for key in ['flat_tree', 'seed_epg', 'seed_flat_tree', 'ori_epg', 'epg_obj', 'ori_epg_obj','epg']:
-                if key in self.adata.uns:
-                    del self.adata.uns[key]
+        # Delete specific keys
+        for key in ['flat_tree', 'seed_epg', 'seed_flat_tree', 'ori_epg', 'epg_obj', 'ori_epg_obj', 'epg']:
+            if key in self.adata.uns:
+                del self.adata.uns[key]
 
     def plot_stream_sc_all(self):
         """ Plots the stream trajectories for different roots with multiple visualizations for each root.
@@ -2756,7 +2567,8 @@ class StreamTrajectory:
         plot_stream_folder = os.path.join(self.Trajectory_folder, "plot_stream_sc")
         os.makedirs(plot_stream_folder, exist_ok=True)  # Create the folder if it doesn't exist
         all_roots = list(set(nx.get_node_attributes(self.adata.uns['flat_tree'], 'label').values()))
-        self.adata.obs['pheno_leiden'] = self.adata.obs['pheno_leiden'].astype(str)  # Ensure type conversion before loop
+        self.adata.obs['pheno_leiden'] = self.adata.obs['pheno_leiden'].astype(
+            str)  # Ensure type conversion before loop
         for root in all_roots:
             plot_root_folder = os.path.join(plot_stream_folder, root)
             os.makedirs(plot_root_folder, exist_ok=True)  # Create folder for each root
@@ -2779,3 +2591,132 @@ class StreamTrajectory:
                 self.plot_stream_sc(root=root, color=[gene],
                                     fig_path=plot_root_folder,
                                     fig_name=f"{self.analysis_name}_S{root[-1]}_{gene}.pdf")
+
+    def plot_flat_tree(self, root='S0', color=None, dist_scale=0.3,
+                       fig_legend_order=None, fig_legend_ncol=1, fig_ncol=3,
+                       vmin=None, vmax=None, fig_path=None, fig_name=None,
+                       pad=1.08, w_pad=None, h_pad=None,
+                       alpha=0.8, dot_size=20):  # Added dot_size parameter
+        """Plot flat tree layout with cells colored by a specified annotation."""
+
+        if fig_path is None:
+            fig_path = self.output_folder
+
+        fig_size = self.figsize
+        color = list(dict.fromkeys(color or ['label']))  # Remove duplicate keys
+
+        dict_ann = {}
+        use_turbo = False  # To track if we should use the 'turbo' colormap for genes
+        for ann in color:
+            if ann in self.adata.obs.columns:
+                dict_ann[ann] = self.adata.obs[ann]
+            elif ann in self.adata.var_names:
+                dict_ann[ann] = self.adata.obs_vector(ann)
+                use_turbo = True
+            else:
+                raise ValueError(f"Could not find '{ann}' in `self.adata.obs.columns` or `self.adata.var_names`")
+
+        # Add positions of nodes and cells on the flat tree
+        self.add_flat_tree_node_pos()
+        flat_tree = self.adata.uns['flat_tree']
+        self.add_flat_tree_cell_pos(dist_scale)
+
+        # Retrieve node positions and cell positions
+        ft_node_pos = nx.get_node_attributes(flat_tree, 'pos_spring')
+        ft_node_label = nx.get_node_attributes(flat_tree, 'label')
+        df_plot = pd.DataFrame(index=self.adata.obs.index, data=self.adata.obsm['X_spring'],
+                               columns=['FlatTree1', 'FlatTree2'])
+
+        # Add annotation data to the plot DataFrame
+        for ann in color:
+            df_plot[ann] = dict_ann[ann]
+
+        df_plot_shuf = df_plot.sample(frac=1, random_state=100)  # Shuffle for better plotting
+
+        # Handle legend ordering for categorical variables
+        legend_order = {ann: sorted(np.unique(df_plot_shuf[ann]), key=lambda x: int(x) if str(x).isdigit() else x)
+                        for ann in color if is_string_dtype(df_plot_shuf[ann])}
+        if fig_legend_order is not None:
+            if not isinstance(fig_legend_order, dict):
+                raise TypeError("`fig_legend_order` must be a dictionary")
+            for ann in fig_legend_order:
+                if ann in legend_order:
+                    legend_order[ann] = fig_legend_order[ann]
+                else:
+                    print(f"'{ann}' is ignored for ordering legend labels due to incorrect name or data type")
+
+        dict_plot = {
+            'string': [k for k, v in dict_ann.items() if is_string_dtype(v)],
+            'numeric': [k for k, v in dict_ann.items() if is_numeric_dtype(v)]
+        }
+
+        # Set up the figure layout
+        fig_ncol = min(fig_ncol, len(color))
+        fig_nrow = int(np.ceil(len(color) / fig_ncol))
+        fig = plt.figure(figsize=(fig_size[0] * fig_ncol * 1.05, fig_size[1] * fig_nrow))
+
+        # Plot for each annotation
+        for i, ann in enumerate(color):
+            ax_i = fig.add_subplot(fig_nrow, fig_ncol, i + 1)
+
+            if is_string_dtype(df_plot[ann]):
+                # Handle color mapping for categorical variables
+                unique_vals = legend_order[ann]
+                num_categories = len(unique_vals)
+                dict_palette = color_palette("husl", num_categories)
+                color_mapping = {str(val): dict_palette[i] for i, val in enumerate(unique_vals)}
+
+                # Categorical variable: apply a color palette
+                sc_i = sns.scatterplot(ax=ax_i,
+                                       x='FlatTree1', y='FlatTree2',
+                                       hue=ann, hue_order=unique_vals,
+                                       data=df_plot_shuf, alpha=alpha, linewidth=0,
+                                       palette=color_mapping, s=dot_size)  # Adjust dot size here
+
+                legend_handles, legend_labels = ax_i.get_legend_handles_labels()
+                ax_i.legend(handles=legend_handles, labels=legend_labels,
+                            bbox_to_anchor=(1, 0.5), loc='center left', ncol=fig_legend_ncol,
+                            frameon=False)
+
+            else:
+                # Continuous variable: use a colormap
+                vmin_i = df_plot[ann].min() if vmin is None else vmin
+                vmax_i = df_plot[ann].max() if vmax is None else vmax
+                cmap = 'turbo' if use_turbo else None
+
+                sc_i = ax_i.scatter(df_plot_shuf['FlatTree1'], df_plot_shuf['FlatTree2'],
+                                    c=df_plot_shuf[ann], vmin=vmin_i, vmax=vmax_i, alpha=alpha, cmap=cmap,
+                                    s=dot_size)
+                cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.01, fraction=0.05, aspect=40)
+                cbar.solids.set_edgecolor("face")
+                cbar.ax.locator_params(nbins=5)
+
+            # Plot the graph structure (edges)
+            for edge_i in flat_tree.edges():
+                branch_i_pos = np.array([ft_node_pos[i] for i in edge_i])
+                ax_i.plot(branch_i_pos[:, 0], branch_i_pos[:, 1], c='black', alpha=0.8)
+
+            # Show node labels
+            for node_i in flat_tree.nodes():
+                ax_i.text(ft_node_pos[node_i][0], ft_node_pos[node_i][1], ft_node_label[node_i],
+                          color='black', fontsize=1 * plt.rcParams['font.size'],
+                          ha='left', va='bottom')
+
+            # Set axis labels and layout adjustments
+            ax_i.set_xlabel("FlatTree1", labelpad=2)
+            ax_i.set_ylabel("FlatTree2", labelpad=0)
+            ax_i.locator_params(axis='x', nbins=5)
+            ax_i.locator_params(axis='y', nbins=5)
+            ax_i.tick_params(axis="x", pad=-1)
+            ax_i.tick_params(axis="y", pad=-3)
+
+            # Set title
+            ax_i.set_title(f'Root: {root}, Color: {ann}', fontsize=14)
+
+        # Tight layout for the whole figure
+        plt.tight_layout(pad=pad, h_pad=h_pad, w_pad=w_pad)
+
+        # Save the figure
+        fig_name = fig_name or f"{self.analysis_name}_{root}_{color[0]}.pdf"
+        plt.savefig(os.path.join(fig_path, fig_name), pad_inches=1, bbox_inches='tight', dpi=100)
+        plt.close(fig)
