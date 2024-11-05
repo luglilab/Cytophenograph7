@@ -4,7 +4,115 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="2ce3e422-0537-48f7-9a38-861ed357cb4b" name="Changes" comment="Update" />
+    <list default="true" id="2ce3e422-0537-48f7-9a38-861ed357cb4b" name="Changes" comment="Fix self.typeclustering">
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/ClusterFrequencyNormalized.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/ClusterFrequencyNormalized.svg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/ClusterFrequencyNotNormalized.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/ClusterFrequencyNotNormalized.svg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/ConditionClusterFrequencyNormalized.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/EXPClusterFrequencyNormalized.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/IDClusterFrequencyNormalized.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/SampleClusterFrequencyNormalized.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/SampleFrequency_Condition_Clusterized.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/SampleFrequency_EXP_Clusterized.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/BARPLOT_FREQUENCY/SampleFrequency_Sample_Clusterized.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterFrequencyPhenograph/TotalCounts.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterFrequencyPhenograph/TotalPercentage.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_0.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_0.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_1.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_1.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_10.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_10.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_11.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_11.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_2.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_2.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_3.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_3.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_4.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_4.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_5.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_5.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_6.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_6.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_7.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_7.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_8.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_8.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_9.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/ClusterPhenograph/Test_9.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/HEATMAP/matrixplot_matrixplot_column_scaled_expression.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/HEATMAP/matrixplot_matrixplot_mean_z_score.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/HEATMAP/matrixplot_matrixplot_mean_z_score.svg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_100_Blood_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_100_Blood_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_100_Tissue_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_100_Tissue_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_102_Blood_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_102_Blood_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_102_Tissue_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_102_Tissue_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_102_Tumor_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_102_Tumor_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_104_Blood_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_104_Blood_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_104_Tissue_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_104_Tissue_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_104_Tumor_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_104_Tumor_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_106_Blood_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_106_Blood_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_106_Tissue_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_106_Tissue_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_106_Tumor_CD8_3000_GA_Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/SamplePhenograph/export_Lung_106_Tumor_CD8_3000_GA_Test.fcs" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/Test.csv" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/Test.h5ad" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCCR5.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCCR8.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCD127.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCD25.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCD27.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCD28.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCD45RA.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCELL_clusters_all.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCXCL13.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCXCR5.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapCXCR6.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapConditionBlood_Condition.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapConditionTissue_Condition.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapConditionTumor_Condition.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapEXP100_EXP.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapEXP102_EXP.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapEXP104_EXP.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapEXP106_EXP.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapEomes.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapFoxP3.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapGNLY.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapGZMB.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapGZMK.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapICOS.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapKi67.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapOX40.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPD1.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenographCondition_ALL.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenographEXP_ALL.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenograph_ALL.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenograph_Condition.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenograph_EXP.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenograph_ID.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenograph_Sample.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenograph_cluster.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenograph_cluster_legend_on_data.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapPhenograph_cluster_legend_on_data.svg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapTIGIT.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/UMAP/umapTIM3.pdf" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/output_test/tmp.csv" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/cytophenograph.v7.py" beforeDir="false" afterPath="$PROJECT_DIR$/cytophenograph.v7.py" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -24,6 +132,22 @@
       </list>
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;luglilab&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/luglilab/Cytophenograph7.git&quot;,
+    &quot;accountId&quot;: &quot;238ced6e-674d-4462-a46e-57ef46b15abd&quot;
+  }
+}</component>
+  <component name="HighlightingSettingsPerFile">
+    <setting file="file://$PROJECT_DIR$/StreamClass.py" root0="SKIP_INSPECTION" />
+    <setting file="file://$PROJECT_DIR$/cytophenograph.v7.py" root0="SKIP_INSPECTION" />
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 4
@@ -53,11 +177,45 @@
     &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
 }</component>
+  <component name="RdControllerToolWindowsLayoutState" isNewUi="true">
+    <layout>
+      <window_info id="Bookmarks" side_tool="true" />
+      <window_info id="Merge Requests" show_stripe_button="false" />
+      <window_info id="Commit_Guest" show_stripe_button="false" />
+      <window_info id="Pull Requests" />
+      <window_info id="Learn" show_stripe_button="false" />
+      <window_info active="true" content_ui="combo" id="Project" order="0" visible="true" weight="0.08691406" />
+      <window_info id="Commit" order="1" weight="0.08691406" />
+      <window_info id="Structure" order="2" side_tool="true" weight="0.25" />
+      <window_info anchor="bottom" id="Database Changes" />
+      <window_info anchor="bottom" id="TypeScript" show_stripe_button="false" />
+      <window_info anchor="bottom" id="TODO" />
+      <window_info anchor="bottom" id="HfCacheToolWindow" show_stripe_button="false" />
+      <window_info anchor="bottom" id="File Transfer" show_stripe_button="false" />
+      <window_info anchor="bottom" id="Version Control" order="0" />
+      <window_info anchor="bottom" id="Problems" order="1" />
+      <window_info active="true" anchor="bottom" id="Problems View" order="2" visible="true" weight="0.11076389" />
+      <window_info anchor="bottom" id="Terminal" order="3" weight="0.15937501" />
+      <window_info anchor="bottom" id="Services" order="4" />
+      <window_info anchor="bottom" id="Python Packages" order="5" weight="0.1" />
+      <window_info anchor="bottom" id="Python Console" order="6" weight="0.1" />
+      <window_info anchor="right" id="Remote Host" />
+      <window_info anchor="right" id="Endpoints" show_stripe_button="false" />
+      <window_info anchor="right" id="Coverage" show_stripe_button="false" side_tool="true" />
+      <window_info anchor="right" id="SciView" show_stripe_button="false" />
+      <window_info anchor="right" id="Notifications" order="0" weight="0.3298828" />
+      <window_info anchor="right" id="AIAssistant" order="1" weight="0.25" />
+      <window_info anchor="right" id="Database" order="2" weight="0.25" />
+      <window_info anchor="right" id="Gradle" order="3" weight="0.25" />
+      <window_info anchor="right" id="Maven" order="4" weight="0.25" />
+      <window_info anchor="right" id="Plots" order="5" weight="0.1" />
+    </layout>
+  </component>
   <component name="SharedIndexes">
     <attachedChunks>
       <set>
-        <option value="bundled-js-predefined-1d06a55b98c1-0b3e54e931b4-JavaScript-PY-241.18034.82" />
-        <option value="bundled-python-sdk-975db3bf15a3-2767605e8bc2-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-241.18034.82" />
+        <option value="bundled-js-predefined-d6986cc7102b-5c90d61e3bab-JavaScript-PY-242.23726.56" />
+        <option value="bundled-python-sdk-93feb15fbbf0-399fe30bd8c1-com.jetbrains.pycharm.pro.sharedIndexes.bundled-PY-242.23726.56" />
       </set>
     </attachedChunks>
   </component>
@@ -91,6 +249,11 @@
       <workItem from="1729172606603" duration="21213000" />
       <workItem from="1729340852730" duration="2296000" />
       <workItem from="1729586978514" duration="5353000" />
+      <workItem from="1729680225775" duration="569000" />
+      <workItem from="1729680831693" duration="85000" />
+      <workItem from="1729686109788" duration="5030000" />
+      <workItem from="1729701393516" duration="1000" />
+      <workItem from="1729759210744" duration="719000" />
     </task>
     <task id="LOCAL-00001" summary="Update">
       <option name="closed" value="true" />
@@ -140,7 +303,23 @@
       <option name="project" value="LOCAL" />
       <updated>1722984939838</updated>
     </task>
-    <option name="localTasksCounter" value="7" />
+    <task id="LOCAL-00007" summary="First commit">
+      <option name="closed" value="true" />
+      <created>1729688195810</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1729688195810</updated>
+    </task>
+    <task id="LOCAL-00008" summary="Fix self.typeclustering">
+      <option name="closed" value="true" />
+      <created>1729701022376</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1729701022376</updated>
+    </task>
+    <option name="localTasksCounter" value="9" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -161,6 +340,8 @@
     <option name="ADD_EXTERNAL_FILES_SILENTLY" value="true" />
     <MESSAGE value="update" />
     <MESSAGE value="Update" />
-    <option name="LAST_COMMIT_MESSAGE" value="Update" />
+    <MESSAGE value="First commit" />
+    <MESSAGE value="Fix self.typeclustering" />
+    <option name="LAST_COMMIT_MESSAGE" value="Fix self.typeclustering" />
   </component>
 </project>
