@@ -197,7 +197,6 @@ def main():
 
         elif options.runtime == 'UMAP':
             logger.info("Running UMAP specific operations...")
-
     except Exception as e:
         print(traceback.format_exc())
         # Capture and log any exceptions that occur during execution
