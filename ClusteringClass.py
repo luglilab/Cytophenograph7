@@ -288,22 +288,24 @@ class Clustering:
             return
 
         try:
-            # Plot and save summary of SHAP values for all clusters
-            print("Generating and saving SHAP summary plot.")
-
-            # Let SHAP manage colors automatically
-            # shap.summary_plot(shap_values, X_test, feature_names=self.adata.var_names, show=False)
-
             # Generate a Seaborn color palette
             num_clusters = len(self.adata.obs["pheno_leiden"].unique())
             husl_palette = sns.color_palette("husl", num_clusters)
 
             # Convert the Seaborn palette to a Matplotlib ListedColormap
             cmap = ListedColormap(husl_palette)
-            shap.summary_plot(shap_values, X_test, plot_type="bar", color=cmap, feature_names=self.adata.var_names,
+
+            # Get unique cluster labels in the original order from 'pheno_leiden'
+            unique_clusters = self.adata.obs["pheno_leiden"].cat.categories
+            #class_names = list(range(max(self.adata.obs["pheno_leiden"].unique())))  # Ensure the correct ordering of clusters
+            #class_names = [str(c) for c in class_names]
+            # Plot SHAP summary for all clusters with ordered class names
+            print(list(range(len(self.adata.obs["pheno_leiden"].unique()))))
+            shap.summary_plot(shap_values, X_test, plot_type="bar", color=cmap,
+                              feature_names=self.adata.var_names,
                               max_display=len(self.adata.var.index),
-                              class_names=list(range(len(self.adata.obs["pheno_leiden"].unique()))),
-                              show=False)
+                              class_names=list(range(len(self.adata.obs["pheno_leiden"].unique()))), show=False)
+
             # Set facecolor to white, remove grid, and save as PDF
             plt.gcf().set_facecolor('white')
             plt.gca().grid(False)  # Remove the grey grid
@@ -327,4 +329,6 @@ class Clustering:
             print("SHAP explainability completed and plots saved.")
 
         except Exception as e:
+            import traceback
+            print(traceback.format_exc())
             self.log.error(f"Error during SHAP plotting or saving: {e}")

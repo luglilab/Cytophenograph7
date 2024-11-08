@@ -79,7 +79,6 @@ def main():
 
     options, args = parse_arguments()
     DictInfo = dict()
-
     try:
         # Initialize the DataImporter with the parsed arguments
         data_importer = DataImporter(

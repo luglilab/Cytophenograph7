@@ -31,7 +31,7 @@ corrected <- cyCombine::batch_correct(
     tibble_data,
     markers = markers,
     norm_method = "scale",
-    rlen = NClus
+    rlen = 10
 )
 
 # Save the corrected data to the output folder

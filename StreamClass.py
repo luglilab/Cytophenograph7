@@ -186,7 +186,6 @@ class StreamTrajectory:
                     leaves = []
                 epg_copy.remove_nodes_from(nodes_to_delete)
         dict_branches = self.add_branch_info(epg, dict_branches)
-        # print('Number of branches: ' + str(len(clusters_to_merge)))
         return dict_branches
 
     def construct_flat_tree(self, dict_branches):
@@ -2294,7 +2293,7 @@ class StreamTrajectory:
                                 fig_path=plot_tree_gene_folder,
                                 fig_name=f"{self.analysis_name}_{gene}.pdf")
 
-    def plot_stream(self, root='S0', color=None, preference=None, dist_scale=0.3,
+    def plot_stream(self, root='S0', color=None, preference=None, dist_scale=0.5,
                     factor_num_win=10, factor_min_win=2.0, factor_width=2.5, factor_nrow=200, factor_ncol=400,
                     log_scale=False, factor_zoomin=100.0,
                     fig_legend_order=None, fig_legend_ncol=1,

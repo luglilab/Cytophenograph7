@@ -10,6 +10,7 @@ from scipy.stats import zscore
 import warnings
 from fcsy import DataFrame
 from LogClass import LoggerSetup
+import scprep
 
 warnings.filterwarnings("ignore")
 
@@ -146,7 +147,6 @@ class DataImporter:
             sc.pp.subsample(self.adata, n_obs=self.cellnumber, random_state=42)
 
         self.cleaning.update({"Before QC": self.adata.shape[0]})
-        self.adata = self.adata[(self.adata.X > 0).all(axis=1)]
         self.log.info(f"{self.adata.shape[0]} cells undergo clustering analysis")
 
         self.adata.raw = self.adata
@@ -157,7 +157,8 @@ class DataImporter:
         Apply arcsinh scaling on intensity values in adata and save in self.adata.X.
         """
         self.log.info("Applying arcsinh scaling on intensity values.")
-        self.adata.X = np.arcsinh(self.adata.X)
+        self.adata.X = scprep.transform.arcsinh(self.adata.X , cofactor=5)
+        # self.adata.X = np.arcsinh(self.adata.X)
 
     def remove_outliers_method(self, adata, threshold=3.0, method='zscore'):
         """
