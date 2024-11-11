@@ -21,7 +21,8 @@ class DataImporter:
     """
 
     def __init__(self, input_folder, info_file, marker_list, filetype, cellnumber, downsampling, remove_outliers=False,
-                 outlier_threshold=3.0,scaling=False):
+                 outlier_threshold=3.0,scaling=False,
+                 arcsin_cofactor=5,group_features=[]):
         """
         Initialize the DataImporter class with the given parameters.
 
@@ -33,6 +34,8 @@ class DataImporter:
         :param downsampling: Downsampling method (All, Balanced, Fixed).
         :param remove_outliers: Flag to control outlier removal.
         :param outlier_threshold: Threshold for outlier detection.
+        :param arcsin_cofactor
+        :param group_features
         """
         self.input_folder = input_folder
         self.info_file = info_file
@@ -47,6 +50,8 @@ class DataImporter:
         self.scaling = scaling
         # Set up logging
         self.log = LoggerSetup.setup_logging()
+        self.arcsin_cofactor = arcsin_cofactor
+        self.group_features = group_features
         sc.settings.verbosity = 0
 
     def read_info_file(self):
@@ -256,42 +261,53 @@ class DataImporter:
 
     def generate_combination_obs(self):
         """
-        Generate new observation columns in obs for all possible combinations of
-        'Cell_type', 'EXP', 'ID', 'Time_point', and 'Condition', using 2 or 3 features,
-        only if all selected columns have more than one unique value.
+        Generate new observation columns in obs for all possible combinations of elements in `self.group_features`,
+        using 2 or 3 features, and add them to the list of original columns.
+        Always include the base columns (`Cell_type`, `EXP`, `ID`, `Time_point`, `Condition`, `Count`) if they
+        have more than one unique value.
 
-        Returns a list containing the original columns and new combination column names.
+        Returns a list containing the original columns and valid new combination column names.
         """
         from itertools import combinations
 
-        # List of column names to combine
-        columns = ['Cell_type', 'EXP', 'ID', 'Time_point', 'Condition']
+        # Define the base columns to always include if they have more than one unique value
+        base_columns = ['Cell_type', 'EXP', 'ID', 'Time_point', 'Condition', 'Count']
 
-        # Check if all necessary columns exist in obs
-        for col in columns:
-            if col not in self.adata.obs.columns:
-                self.log.error(f"Column {col} is missing in the AnnData object's obs.")
-                return
+        # Check if each base column exists in adata.obs and has more than one unique value
+        valid_base_columns = [col for col in base_columns if
+                              col in self.adata.obs.columns and self.adata.obs[col].nunique() > 1]
 
-        # Initialize list with the original columns
-        col_list = columns.copy()
+        # If no valid base columns remain, return an empty list
+        if not valid_base_columns:
+            print("No valid base columns with more than one unique value.")
+            return []
 
-        # Generate combinations with 2 and 3 features
+        # Initialize the list with the validated base columns
+        col_list = valid_base_columns.copy()
+
+        # Generate combinations of 2 and 3 elements from the valid base columns
         for r in [2, 3]:  # r=2 for two-feature combinations, r=3 for three-feature combinations
-            for combo in combinations(columns, r):
-                # Check if all columns in the combination have more than one unique value
-                if all(self.adata.obs[col].nunique() > 1 for col in combo):
-                    # Create a new obs column for each valid combination
-                    new_col_name = "_".join(combo)
-                    self.adata.obs[new_col_name] = self.adata.obs[combo[0]].astype(str)
+            for combo in combinations(valid_base_columns, r):
+                # Generate a new column name based on the combination
+                new_col_name = "_".join(combo)
 
-                    # Concatenate values for the other columns in the combination
-                    for col in combo[1:]:
-                        self.adata.obs[new_col_name] += "_" + self.adata.obs[col].astype(str)
+                # Concatenate the values for each combination into a new column in obs
+                self.adata.obs[new_col_name] = self.adata.obs[combo[0]].astype(str)
+                for col in combo[1:]:
+                    self.adata.obs[new_col_name] += "_" + self.adata.obs[col].astype(str)
 
-                    # Add the new column name to the list
-                    col_list.append(new_col_name)
+                # Append the new combination column to col_list
+                col_list.append(new_col_name)
 
-        # self.log.info("New combination columns created in obs for all valid 2- and 3-feature combinations.")
+                # Debug print for each generated combination
+                print("Generated combination:", new_col_name)
 
         return col_list
+
+
+
+
+
+
+
+

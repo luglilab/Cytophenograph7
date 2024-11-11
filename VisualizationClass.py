@@ -41,9 +41,10 @@ class Visualization:
         sc.settings.autoshow = False
         sc.settings.set_figure_params(dpi = 300, facecolor = 'white', dpi_save = 330,
                                       figsize = (10, 10))
-        self.feattoplot.remove("Sample")
-        self.feattoplot.remove("cluster")
-        self.feattoplot.remove("Time_point")
+        print(self.feattoplot)
+        # self.feattoplot.remove("Sample")
+        # self.feattoplot.remove("cluster")
+        # self.feattoplot.remove("Time_point")
 
     def generation_concatenate(self):
         """

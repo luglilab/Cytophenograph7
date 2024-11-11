@@ -24,6 +24,8 @@ def parse_arguments():
     )
     parser.add_option('-a', action="store_true", dest="arcsin", default=False,
                       help='Perform arcsinh scaling on data.')
+    parser.add_option('--arcsin_cofactor', action="store", dest="arcsin_cofactor", type=int, default=5,
+                      help="Specify the cofactor for arcsinh scaling. Range: 1-150.")
     parser.add_option('-b', action="store_true", dest="batch_bool", default=False,
                       help='Perform batch correction with cyCombine.')
     parser.add_option('-c', type='choice', choices=['Phenograph', 'VIA', 'FlowSOM'], dest="clustering",
@@ -67,7 +69,14 @@ def parse_arguments():
     parser.add_option('-T', action="store_true", dest="trajectory_analysis", default=False,
                       help="Perform trajectory analysis using StreamTrajectory. Default: False.")
     parser.add_option('--remove_outliers', action="store_true", dest="remove_outliers", default=False,
-                      help="Remove outliers from data. Default: False.")  # Add this line
+                      help="Remove outliers from data. Default: False.")
+    parser.add_option('--group_features', action="store", dest="group_features", type="str",
+                      help="Specify a list of features separated by commas (e.g., 'Cell_type,EXP,ID').")
+    parser.add_option('--enable_group_features_combination', action="store_true",
+                      dest="enable_group_features_combination", default=False,
+                      help="Activate or deactivate group features combination. Default: False.")
+    parser.add_option('--explainability', action="store_true", dest="explainability", default=False,
+                      help="Enable explainability analysis (e.g., SHAP). Default: False.")
 
     return parser.parse_args()
 
@@ -90,7 +99,9 @@ def main():
             downsampling=options.downsampling,
             remove_outliers=options.remove_outliers,
             outlier_threshold=3.0,
-            scaling=options.arcsin
+            scaling=options.arcsin,
+            arcsin_cofactor=options.arcsin_cofactor,
+            group_features=options.group_features
         )
 
         # Data preparation steps
@@ -100,7 +111,13 @@ def main():
         DictInfo["pathmarkerfile"], DictInfo["basenamemarkerfilepath"] = data_importer.loadmarkers()
         DictInfo["markertoexclude"] = data_importer.checkmarkers()
         DictInfo["markertoinclude"] = data_importer.splitmarker()
-        DictInfo["featuresplotted"] = data_importer.generate_combination_obs()
+
+        # Generate feature combinations if enabled
+        if options.enable_group_features_combination:
+            DictInfo["featuresplotted"] = data_importer.generate_combination_obs()
+        else:
+            DictInfo["featuresplotted"] = ['Cell_type', 'EXP', 'ID', 'Time_point',
+                                           'Condition']  # Default behavior if combinations are disabled
 
         # Initialize Clustering with necessary parameters
         clustering = Clustering(
@@ -127,7 +144,11 @@ def main():
         if options.runtime != 'UMAP':
             DictInfo["clustered_adata"] = clustering.runclustering()
             DictInfo["clustered_adata_subsetted"] = clustering.subset_adata_by_cluster()
-            clustering.run_shap_explainability()
+
+            # Run explainability analysis if enabled
+            if options.explainability:
+                logger.info("Running explainability analysis...")
+                clustering.run_shap_explainability()
 
             # Initialize Grouping, Visualization, and Exporting classes for additional processing
             grouping = Grouping(
