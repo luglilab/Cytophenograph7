@@ -11,7 +11,6 @@ import warnings
 from fcsy import DataFrame
 from LogClass import LoggerSetup
 import scprep
-
 warnings.filterwarnings("ignore")
 
 
@@ -162,8 +161,7 @@ class DataImporter:
         Apply arcsinh scaling on intensity values in adata and save in self.adata.X.
         """
         self.log.info("Applying arcsinh scaling on intensity values.")
-        self.adata.X = scprep.transform.arcsinh(self.adata.X , cofactor=5)
-        # self.adata.X = np.arcsinh(self.adata.X)
+        self.adata.X = scprep.transform.arcsinh(self.adata.X , cofactor=int(self.arcsin_cofactor))
 
     def remove_outliers_method(self, adata, threshold=3.0, method='zscore'):
         """

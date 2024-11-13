@@ -196,53 +196,52 @@ class Grouping:
 
     def _generate_cluster_frequency_and_count(self, unique_clusters):
         """
-            Generates and exports frequency and count data for specified features across clusters.
+        Generates and exports frequency and count data for specified features across clusters.
 
-            This method calculates absolute and relative frequencies of observations within clusters
-            for each feature in `self.listfeature`, provided the feature has more than one unique value.
-            Results are saved as CSV files within a directory structure that categorizes data by feature
-            and stores both the absolute counts and percentages.
+        This method calculates absolute and relative frequencies of observations within clusters
+        for each feature in `self.listfeature`, provided the feature has more than one unique value.
+        Results are saved as Excel files within a directory structure that categorizes data by feature
+        and stores both the absolute counts and percentages.
 
-            Parameters
-            ----------
-            unique_clusters : list or array-like
-                A list or array containing the unique cluster identifiers to be analyzed. Used to define
-                the range of clusters for indexing the output dataframes.
+        Parameters
+        ----------
+        unique_clusters : list or array-like
+            A list or array containing the unique cluster identifiers to be analyzed. Used to define
+            the range of clusters for indexing the output dataframes.
 
-            Workflow
-            --------
-            1. Initialize empty dataframes `df_absolute` and `df_relative` to store the results.
-            2. Iterate through `self.listfeature` (appending 'Sample' to the list for consistency).
-            3. For each feature:
-               - If it exists in `self.adata.obs` and has more than one unique value:
-                 a. Compute absolute and relative counts of observations per cluster.
-                 b. Reindex results to match the full range of clusters.
-                 c. Create a directory structure for storing the results, organized by feature.
-                 d. Save `TotalCounts.csv` (absolute frequencies) and `TotalPercentage.csv` (relative frequencies)
-                    within the created directory.
+        Workflow
+        --------
+        1. Initialize empty dataframes `df_absolute` and `df_relative` to store the results.
+        2. Iterate through `self.listfeature` (appending 'Sample' to the list for consistency).
+        3. For each feature:
+           - If it exists in `self.adata.obs` and has more than one unique value:
+             a. Compute absolute and relative counts of observations per cluster.
+             b. Reindex results to match the full range of clusters.
+             c. Create a directory structure for storing the results, organized by feature.
+             d. Save both absolute frequencies and percentages in an Excel file.
 
-            Output
-            ------
-            CSV files in the following structure:
-                - ClusterFrequency[Tool]/[Feature]/[Feature]_TotalCounts.csv
-                - ClusterFrequency[Tool]/[Feature]/[Feature]_TotalPercentage.csv
+        Output
+        ------
+        Excel files in the following structure:
+            - ClusterFrequency[Tool]/[Feature]/[Feature]_ClusterData.xlsx
 
-            Notes
-            -----
-            - Absolute counts are calculated by counting occurrences of each feature value within each cluster.
-            - Relative frequencies are computed as percentages of total counts within each cluster.
-            - The feature dataframes are aligned to the range of clusters for consistency.
-
-            """
+        Notes
+        -----
+        - Absolute counts are calculated by counting occurrences of each feature value within each cluster.
+        - Relative frequencies are computed as percentages of total counts within each feature and cluster.
+        - The feature dataframes are aligned to the range of clusters for consistency.
+        """
         df_absolute = pd.DataFrame(index=range(min(unique_clusters), max(unique_clusters) + 1))
         df_relative = pd.DataFrame(index=df_absolute.index)
         self.listfeature.append('Sample')
+
         for feature in self.listfeature:
             # Check if feature is in adata.obs columns and has more than one unique value
             if feature in self.adata.obs.columns and self.adata.obs[feature].nunique() > 1:
                 df_feature_absolute = pd.DataFrame(index=range(min(unique_clusters), max(unique_clusters) + 1))
                 df_feature_relative = pd.DataFrame(index=df_feature_absolute.index)
 
+                # Calculate absolute counts
                 abs_counts = (
                     self.adata.obs.groupby('cluster')[feature]
                     .value_counts()
@@ -250,16 +249,27 @@ class Grouping:
                     .pivot(index='cluster', columns=feature, values='count')
                 )
 
-                rel_counts = abs_counts.div(abs_counts.sum(axis=1), axis=0) * 100
+                # Ensure all clusters and features are represented in the data
                 abs_counts = abs_counts.reindex(df_feature_absolute.index, fill_value=0)
+
+                # Calculate relative counts by normalizing each column to sum to 100%
+                rel_counts = abs_counts.div(abs_counts.sum(axis=0), axis=1) * 100
                 rel_counts = rel_counts.reindex(df_feature_relative.index, fill_value=0)
 
+                # Update feature-specific absolute and relative dataframes
                 df_feature_absolute = abs_counts
                 df_feature_relative = rel_counts
                 df_feature_absolute.index.name = 'Cluster'
                 df_feature_relative.index.name = 'Cluster'
 
+                # Directory and file paths for saving
                 feature_frequency_path = os.path.join(self.output_folder, f"ClusterFrequency{self.tool}", feature)
                 self.createdir(feature_frequency_path)
-                df_feature_relative.to_csv(os.path.join(feature_frequency_path, f"{feature}_TotalPercentage.csv"))
-                df_feature_absolute.to_csv(os.path.join(feature_frequency_path, f"{feature}_TotalCounts.csv"))
+
+                # Save both dataframes to an Excel file
+                with pd.ExcelWriter(os.path.join(feature_frequency_path, f"{feature}_ClusterData.xlsx")) as writer:
+                    df_feature_absolute.to_excel(writer, sheet_name='TotalCounts')
+                    df_feature_relative.to_excel(writer, sheet_name='TotalPercentage')
+
+
+

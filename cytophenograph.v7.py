@@ -189,8 +189,9 @@ def main():
             # Perform trajectory analysis if specified
             if options.trajectory_analysis:
                 logger.info("Performing trajectory analysis...")
+                DictInfo["clustered_adata_subsetted"] = clustering.subset_adata_by_cluster()
                 trajectory = StreamTrajectory(
-                    adata=DictInfo["clustered_adata"],
+                    adata=DictInfo["clustered_adata_subsetted"],
                     output_folder=options.output_folder,
                     tool='Phenograph',
                     runtime=options.runtime,

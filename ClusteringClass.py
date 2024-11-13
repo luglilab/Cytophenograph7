@@ -300,7 +300,7 @@ class Clustering:
             #class_names = list(range(max(self.adata.obs["pheno_leiden"].unique())))  # Ensure the correct ordering of clusters
             #class_names = [str(c) for c in class_names]
             # Plot SHAP summary for all clusters with ordered class names
-            print(list(range(len(self.adata.obs["pheno_leiden"].unique()))))
+            # print(list(range(len(self.adata.obs["pheno_leiden"].unique()))))
             shap.summary_plot(shap_values, X_test, plot_type="bar", color=cmap,
                               feature_names=self.adata.var_names,
                               max_display=len(self.adata.var.index),

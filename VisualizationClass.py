@@ -10,7 +10,6 @@ from LogClass import LoggerSetup
 import warnings
 import pacmap
 from seaborn import color_palette
-
 warnings.filterwarnings("ignore")
 from sklearn.decomposition import PCA
 
@@ -41,10 +40,6 @@ class Visualization:
         sc.settings.autoshow = False
         sc.settings.set_figure_params(dpi = 300, facecolor = 'white', dpi_save = 330,
                                       figsize = (10, 10))
-        print(self.feattoplot)
-        # self.feattoplot.remove("Sample")
-        # self.feattoplot.remove("cluster")
-        # self.feattoplot.remove("Time_point")
 
     def generation_concatenate(self):
         """
@@ -258,49 +253,53 @@ class Visualization:
                 continue
 
             # Compute frequencies for each combination of group_col and pheno_leiden
-            df = self.adata.obs.groupby([group_col, "pheno_leiden"]).size().unstack(fill_value = 0)
+            df = self.adata.obs.groupby([group_col, "pheno_leiden"]).size().unstack(fill_value=0)
 
             # Normalize to percentage
-            df = df.divide(df.sum(axis = 1), axis = 0) * 100
+            df = df.divide(df.sum(axis=1), axis=0) * 100
 
             # Replace NaN or infinite values with zero
-            df.replace([np.inf, -np.inf], np.nan, inplace = True)
-            df.fillna(0, inplace = True)
+            df.replace([np.inf, -np.inf], np.nan, inplace=True)
+            df.fillna(0, inplace=True)
 
             # Create a new figure for each plot
-            fig, (ax1, ax2) = plt.subplots(1, 2, constrained_layout = True, figsize = (20, 10))
+            fig, (ax1, ax2) = plt.subplots(1, 2, constrained_layout=True, figsize=(20, 10))
             fig_list.append(fig)  # Add the figure to the list
 
             if not df.empty and np.isfinite(df.values).all():
                 # Perform hierarchical clustering and plot dendrogram
-                Z = linkage(df, method = 'ward', optimal_ordering = True)
-                dn = dendrogram(Z, get_leaves = True, orientation = 'left', labels = df.index, no_plot = True)
-                dendrogram(Z, get_leaves = True, orientation = 'left', labels = df.index,
-                           color_threshold = 0, above_threshold_color = 'k', ax = ax1)
-                df.loc[dn['ivl']].plot.barh(stacked = True, ax = ax2, color = self.palette, legend = False,
+                Z = linkage(df, method='ward', optimal_ordering=True)
+                dn = dendrogram(Z, get_leaves=True, orientation='left', labels=df.index, no_plot=True)
+                dendrogram(Z, get_leaves=True, orientation='left', labels=df.index,
+                           color_threshold=0, above_threshold_color='k', ax=ax1)
+                df.loc[dn['ivl']].plot.barh(stacked=True, ax=ax2, color=self.palette, legend=False,
                                             linewidth=0.2)
 
                 # Set axis labels and appearance
-                ax1.set(yticklabels = [], xticklabels = [])
+                ax1.set(yticklabels=[], xticklabels=[])
                 ax1.grid(False)
-                ax2.tick_params(left = False)
+                ax2.tick_params(left=False)
                 ax2.grid(False)
                 ax1.axis('off')
                 ax2.set_ylabel(" ")
                 ax2.set_xlabel("Percentage Frequency")
-                ax2.legend(bbox_to_anchor = (1.2, 1.0), title = 'Cluster',fontsize=12, frameon=False)
+                ax2.legend(bbox_to_anchor=(1.2, 1.0), title='Cluster', fontsize=12, frameon=False)
                 ax2.spines['top'].set_visible(False)
                 ax2.spines['right'].set_visible(False)
                 ax2.spines['left'].set_visible(False)
             else:
-                ax1.text(0.5, 0.5, f'No data available for {group_col}', horizontalalignment = 'center',
-                         verticalalignment = 'center', fontsize = 12, transform = ax1.transAxes)
-                ax2.text(0.5, 0.5, f'No data available for {group_col}', horizontalalignment = 'center',
-                         verticalalignment = 'center', fontsize = 12, transform = ax2.transAxes)
+                ax1.text(0.5, 0.5, f'No data available for {group_col}', horizontalalignment='center',
+                         verticalalignment='center', fontsize=12, transform=ax1.transAxes)
+                ax2.text(0.5, 0.5, f'No data available for {group_col}', horizontalalignment='center',
+                         verticalalignment='center', fontsize=12, transform=ax2.transAxes)
 
-            # Save the figure
-            fig.savefig(f"{self.FREQUENCY_folder}/SampleFrequency_{group_col}_Clustered.pdf",
-                        dpi = self.dpi, bbox_inches = 'tight', format = "pdf")
+            # Create subfolder for each group_col within the FREQUENCY_folder
+            group_folder = os.path.join(self.FREQUENCY_folder, group_col)
+            os.makedirs(group_folder, exist_ok=True)
+
+            # Save the figure in the respective subfolder
+            fig.savefig(os.path.join(group_folder, f"SampleFrequency_{group_col}_Clustered.pdf"),
+                        dpi=self.dpi, bbox_inches='tight', format="pdf")
 
     def plot_cell_clusters(self):
         """
