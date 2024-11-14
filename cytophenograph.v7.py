@@ -177,8 +177,7 @@ def main():
                 visualization.plot_umap()
             else:
                 visualization.plot_pacmap()
-            visualization.plot_frequency()
-            visualization.plot_frequency_ptz()
+            visualization.plot_frequency_combined()
             visualization.plot_cell_clusters()
             visualization.plot_cell_obs()
             visualization.matrixplot()
@@ -189,15 +188,15 @@ def main():
             # Perform trajectory analysis if specified
             if options.trajectory_analysis:
                 logger.info("Performing trajectory analysis...")
-                DictInfo["clustered_adata_subsetted"] = clustering.subset_adata_by_cluster()
                 trajectory = StreamTrajectory(
-                    adata=DictInfo["clustered_adata_subsetted"],
+                    adata=DictInfo["clustered_adata"],
                     output_folder=options.output_folder,
                     tool='Phenograph',
                     runtime=options.runtime,
                     analysis_name=options.analysis_name,
                     feattoplot=DictInfo["featuresplotted"]
                 )
+                trajectory.subset_adata_by_cluster()
                 trajectory.seed_elastic_principal_graph()
                 trajectory.elastic_principal_graph()
                 trajectory.plot_stream_sc_all()

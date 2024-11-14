@@ -166,140 +166,106 @@ class Visualization:
                        legend_fontoutline=1, show=False, frameon=False, s=self.dotsize,na_in_legend=False,
                        save=f"{gene}.pdf")
 
-    def plot_frequency(self):
+    def plot_frequency_combined(self):
         """
-        Plot barplot with frequency.
-        Returns: Barplot with frequency.
+        Combined function to plot frequencies with bar plots and dendrograms for clusters per combinations
+        of specified variables (e.g., Time_point, Condition, Sample, Cell_type, EXP).
+        Generates normalized and unnormalized frequency plots and organizes them in subfolders.
         """
         if self.runtime != 'UMAP':
+            # Prepare the main frequency folder
             self.FREQUENCY_folder = os.path.join(self.output_folder, "BARPLOT_FREQUENCY")
             self.createdir(self.FREQUENCY_folder)
-            fig, (ax1) = plt.subplots(1, 1, figsize=(17 / 2.54, 17 / 2.54))
-            ax1 = self.adata.obs.groupby("pheno_leiden")["Sample"].value_counts(
-                normalize=True).unstack().plot.barh(
-                stacked=True,
-                legend=False,
-                ax=ax1,
-                color=self.palette, linewidth=0.5)
+
+            # Plot normalized frequency of 'pheno_leiden' by 'Sample'
+            fig, ax1 = plt.subplots(figsize=(17 / 2.54, 17 / 2.54))
+            self.adata.obs.groupby("pheno_leiden")["Sample"].value_counts(normalize=True).unstack().plot.barh(
+                stacked=True, legend=False, ax=ax1, color=self.palette, linewidth=0.5)
             ax1.set_xlabel("Percentage Frequency")
             ax1.set_ylabel("Cluster")
             ax1.grid(False)
             ax1.legend(bbox_to_anchor=(1.2, 1.0))
-            ### save
-            fig.savefig("/".join([self.FREQUENCY_folder, ".".join(["ClusterFrequencyNormalized", "pdf"])]),
-                        dpi=self.dpi, bbox_inches='tight',
-                        format="pdf")
-            fig.savefig("/".join([self.FREQUENCY_folder, ".".join(["ClusterFrequencyNormalized", "svg"])]),
-                        dpi=self.dpi, bbox_inches='tight',
-                        format="svg")
-            #
-            for _ in self.feattoplot:
-                if _ != "cluster" and self.adata.obs[_].nunique() > 1:
-                    fig, (ax3) = plt.subplots(1, 1, figsize=(17 / 2.54, 17 / 2.54))
-                    ax3 = self.adata.T.var.groupby(_)["pheno_leiden"].value_counts(
-                        normalize=True).unstack().plot.barh(
-                        stacked=True,
-                        legend=False,
-                        color=self.palette,
-                        ax=ax3,
-                        fontsize=5, linewidth=0.2)
+
+            # Save normalized frequency plot
+            fig.savefig(f"{self.FREQUENCY_folder}/ClusterFrequencyNormalized.pdf", dpi=self.dpi, bbox_inches='tight')
+            fig.savefig(f"{self.FREQUENCY_folder}/ClusterFrequencyNormalized.svg", dpi=self.dpi, bbox_inches='tight')
+
+            # Plot normalized frequency for each feature in `feattoplot`
+            for feat in self.feattoplot:
+                if feat != "cluster" and self.adata.obs[feat].nunique() > 1:
+                    fig, ax3 = plt.subplots(figsize=(17 / 2.54, 17 / 2.54))
+                    self.adata.obs.groupby(feat)["pheno_leiden"].value_counts(normalize=True).unstack().plot.barh(
+                        stacked=True, legend=False, ax=ax3, color=self.palette, fontsize=5, linewidth=0.2)
                     ax3.set_xlabel("Cluster Percentage Frequency")
-                    ax3.set_ylabel(_)
+                    ax3.set_ylabel(feat)
                     ax3.grid(False)
                     ax3.legend(bbox_to_anchor=(1.2, 1.0))
-                    fig.savefig("/".join(
-                        [self.FREQUENCY_folder, ".".join(["".join([_, "ClusterFrequencyNormalized"]), "pdf"])]),
-                                dpi=self.dpi, bbox_inches='tight',
-                                format="pdf")
-            #
-            fig, (ax2) = plt.subplots(1, 1, figsize=(17 / 2.54, 17 / 2.54))
-            ax2 = self.adata.obs.groupby("pheno_leiden")["Sample"].value_counts(
-                normalize=False).unstack().plot.barh(
-                stacked=True,
-                legend=False, ax=ax2, color=self.palette, linewidth=0.5)
+
+                    # Save feature-specific plot
+                    fig.savefig(f"{self.FREQUENCY_folder}/{feat}ClusterFrequencyNormalized.pdf", dpi=self.dpi,
+                                bbox_inches='tight')
+
+            # Plot unnormalized frequency of 'pheno_leiden' by 'Sample'
+            fig, ax2 = plt.subplots(figsize=(17 / 2.54, 17 / 2.54))
+            self.adata.obs.groupby("pheno_leiden")["Sample"].value_counts(normalize=False).unstack().plot.barh(
+                stacked=True, legend=False, ax=ax2, color=self.palette, linewidth=0.5)
             ax2.set_xlabel("Relative Frequency")
             ax2.set_ylabel("Cluster")
             ax2.grid(False)
-            ax2.legend(bbox_to_anchor=(1.2, 1.0), fontsize=12, frameon=False, title = _)
-            fig.savefig("/".join([self.FREQUENCY_folder, ".".join(["ClusterFrequencyNotNormalized", "pdf"])]),
-                        dpi=self.dpi, bbox_inches='tight',
-                        format="pdf")
-            self.plot_frequency_ptz()
+            ax2.legend(bbox_to_anchor=(1.2, 1.0), fontsize=12, frameon=False)
+
+            # Save unnormalized frequency plot
+            fig.savefig(f"{self.FREQUENCY_folder}/ClusterFrequencyNotNormalized.pdf", dpi=self.dpi, bbox_inches='tight')
+
+            # Now, create bar plots and dendrograms for each variable in `feattoplot`
+            for group_col in self.feattoplot:
+                if group_col == "cluster" or self.adata.obs[group_col].nunique() <= 1:
+                    continue  # Skip if there is only one unique value in group_col
+
+                # Compute frequencies for each combination of group_col and pheno_leiden
+                df = self.adata.obs.groupby([group_col, "pheno_leiden"]).size().unstack(fill_value=0)
+                df = df.divide(df.sum(axis=1), axis=0) * 100  # Normalize to percentage
+                df.replace([np.inf, -np.inf], np.nan, inplace=True)
+                df.fillna(0, inplace=True)
+
+                # Plot bar plot with hierarchical clustering for each combination
+                fig, (ax_dendro, ax_bar) = plt.subplots(1, 2, constrained_layout=True, figsize=(20, 10))
+
+                # Check if df is non-empty and has valid data
+                if not df.empty and np.isfinite(df.values).all():
+                    # Perform hierarchical clustering and plot dendrogram
+                    Z = linkage(df, method='ward', optimal_ordering=True)
+                    dn = dendrogram(Z, get_leaves=True, orientation='left', labels=df.index, no_plot=True)
+                    dendrogram(Z, get_leaves=True, orientation='left', labels=df.index,
+                               color_threshold=0, above_threshold_color='k', ax=ax_dendro)
+                    df.loc[dn['ivl']].plot.barh(stacked=True, ax=ax_bar, color=self.palette, legend=False,
+                                                linewidth=0.2)
+
+                    # Adjust plot details
+                    ax_dendro.set(yticklabels=[], xticklabels=[])
+                    ax_dendro.grid(False)
+                    ax_bar.tick_params(left=False)
+                    ax_bar.grid(False)
+                    ax_dendro.axis('off')
+                    ax_bar.set_ylabel(" ")
+                    ax_bar.set_xlabel("Percentage Frequency")
+                    ax_bar.legend(bbox_to_anchor=(1.2, 1.0), title='Cluster', fontsize=12, frameon=False)
+                    ax_bar.spines['top'].set_visible(False)
+                    ax_bar.spines['right'].set_visible(False)
+                    ax_bar.spines['left'].set_visible(False)
+                else:
+                    # Handle empty data case
+                    ax_dendro.text(0.5, 0.5, f'No data available for {group_col}', ha='center', va='center',
+                                   fontsize=12)
+                    ax_bar.text(0.5, 0.5, f'No data available for {group_col}', ha='center', va='center', fontsize=12)
+
+                # Create subfolder for each group_col and save the figure
+                group_folder = os.path.join(self.FREQUENCY_folder, group_col)
+                os.makedirs(group_folder, exist_ok=True)
+                fig.savefig(os.path.join(group_folder, f"SampleFrequency_{group_col}_Clustered.pdf"),
+                            dpi=self.dpi, bbox_inches='tight', format="pdf")
         else:
-            pass
-
-    def plot_frequency_ptz(self):
-        """
-        Function to plot frequency of clusters per combination of variables (Time_point, Condition, Sample, Cell_type, EXP).
-        Returns: Barplots with frequency per combination of variables.
-        """
-        # Ensure the required columns are present
-        required_columns = self.feattoplot
-        missing_columns = [col for col in required_columns if col not in self.adata.obs.columns]
-        if missing_columns:
-            raise ValueError(f"Missing required columns: {', '.join(missing_columns)}")
-
-        # Initialize a list to store the plots
-        fig_list = []
-
-        for group_col in self.feattoplot:  # Iterate through each column name
-            # Check if there is more than one unique value in group_col
-            if group_col == 'cluster':
-                continue
-            else:
-                unique_values = self.adata.obs[group_col].drop_duplicates()
-            if len(unique_values) <= 1:
-                print(f"Skipping plot for {group_col} as there is only one unique value.")
-                continue
-
-            # Compute frequencies for each combination of group_col and pheno_leiden
-            df = self.adata.obs.groupby([group_col, "pheno_leiden"]).size().unstack(fill_value=0)
-
-            # Normalize to percentage
-            df = df.divide(df.sum(axis=1), axis=0) * 100
-
-            # Replace NaN or infinite values with zero
-            df.replace([np.inf, -np.inf], np.nan, inplace=True)
-            df.fillna(0, inplace=True)
-
-            # Create a new figure for each plot
-            fig, (ax1, ax2) = plt.subplots(1, 2, constrained_layout=True, figsize=(20, 10))
-            fig_list.append(fig)  # Add the figure to the list
-
-            if not df.empty and np.isfinite(df.values).all():
-                # Perform hierarchical clustering and plot dendrogram
-                Z = linkage(df, method='ward', optimal_ordering=True)
-                dn = dendrogram(Z, get_leaves=True, orientation='left', labels=df.index, no_plot=True)
-                dendrogram(Z, get_leaves=True, orientation='left', labels=df.index,
-                           color_threshold=0, above_threshold_color='k', ax=ax1)
-                df.loc[dn['ivl']].plot.barh(stacked=True, ax=ax2, color=self.palette, legend=False,
-                                            linewidth=0.2)
-
-                # Set axis labels and appearance
-                ax1.set(yticklabels=[], xticklabels=[])
-                ax1.grid(False)
-                ax2.tick_params(left=False)
-                ax2.grid(False)
-                ax1.axis('off')
-                ax2.set_ylabel(" ")
-                ax2.set_xlabel("Percentage Frequency")
-                ax2.legend(bbox_to_anchor=(1.2, 1.0), title='Cluster', fontsize=12, frameon=False)
-                ax2.spines['top'].set_visible(False)
-                ax2.spines['right'].set_visible(False)
-                ax2.spines['left'].set_visible(False)
-            else:
-                ax1.text(0.5, 0.5, f'No data available for {group_col}', horizontalalignment='center',
-                         verticalalignment='center', fontsize=12, transform=ax1.transAxes)
-                ax2.text(0.5, 0.5, f'No data available for {group_col}', horizontalalignment='center',
-                         verticalalignment='center', fontsize=12, transform=ax2.transAxes)
-
-            # Create subfolder for each group_col within the FREQUENCY_folder
-            group_folder = os.path.join(self.FREQUENCY_folder, group_col)
-            os.makedirs(group_folder, exist_ok=True)
-
-            # Save the figure in the respective subfolder
-            fig.savefig(os.path.join(group_folder, f"SampleFrequency_{group_col}_Clustered.pdf"),
-                        dpi=self.dpi, bbox_inches='tight', format="pdf")
+            pass  # Do nothing if runtime is 'UMAP'
 
     def plot_cell_clusters(self):
         """

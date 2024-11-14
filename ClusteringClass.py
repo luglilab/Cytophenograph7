@@ -159,7 +159,7 @@ class Clustering:
         self.log.info("Performs batch correction using cyCombine")
         subprocess.check_call(
             ['Rscript', '--vanilla', self.path_cycombine, f"{self.output_folder}/tmp.csv", self.output_folder,
-             str(self.maxclus), str(self.adata.shape[1])],
+             str(10), str(self.adata.shape[1])],
             stdout=self.fnull, stderr=self.fnull
         )
         corrected_csv_path = f"{self.output_folder}/corrected_data.csv"

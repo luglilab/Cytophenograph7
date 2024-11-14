@@ -65,6 +65,41 @@ class StreamTrajectory:
         if not os.path.exists(directory):
             os.makedirs(directory)
 
+    def subset_adata_by_cluster(self, cluster_key="pheno_leiden", fraction=0.1, random_state=42):
+        """
+        Subset an AnnData object to include only a fraction of cells from each cluster, with reproducibility.
+
+        :param cluster_key: The name of the column in adata.obs that contains the cluster assignments.
+        :param fraction: The fraction of cells to sample from each cluster.
+        :param random_state: The seed for random number generation to ensure reproducibility.
+        :return: A new AnnData object containing only the sampled cells.
+        """
+        np.random.seed(random_state)  # Set the random seed for reproducibility
+
+        # Get the unique clusters
+        clusters = self.adata.obs[cluster_key].unique()
+
+        # Initialize an empty list to hold the indices of the selected cells
+        selected_indices = []
+
+        # For each cluster, randomly sample the specified fraction of cells
+        for cluster in clusters:
+            # Get the indices of the cells in the current cluster
+            cluster_indices = self.adata.obs[self.adata.obs[cluster_key] == cluster].index.tolist()
+
+            # Determine how many cells to sample (fraction of the cluster)
+            sample_size = max(1, int(len(cluster_indices) * fraction))  # Ensure at least one cell is selected
+
+            # Randomly sample the cells with the set seed
+            sampled_indices = np.random.choice(cluster_indices, size=sample_size, replace=False)
+
+            # Add the sampled indices to the list of selected indices
+            selected_indices.extend(sampled_indices)
+
+        # Subset the AnnData object to include only the selected cells
+        self.adata = self.adata[selected_indices].copy()
+        self.adata.X = self.adata.layers['scaled01']
+
     # === Gini Gene Selection ===
 
     def select_gini_genes(self, loess_frac=0.1, percentile=95, n_genes=None,
@@ -2293,7 +2328,7 @@ class StreamTrajectory:
                                 fig_path=plot_tree_gene_folder,
                                 fig_name=f"{self.analysis_name}_{gene}.pdf")
 
-    def plot_stream(self, root='S0', color=None, preference=None, dist_scale=0.5,
+    def plot_stream(self, root='S0', color=None, preference=None, dist_scale=0.4,
                     factor_num_win=10, factor_min_win=2.0, factor_width=2.5, factor_nrow=200, factor_ncol=400,
                     log_scale=False, factor_zoomin=100.0,
                     fig_legend_order=None, fig_legend_ncol=1,
@@ -2410,136 +2445,6 @@ class StreamTrajectory:
             plt.savefig(file_path_S, pad_inches=1, bbox_inches='tight', dpi=100)
             plt.close(fig)
 
-    def plot_stream_sc(self, root='S0', color=None, dist_scale=0.3, dist_pctl=95,
-                       fig_legend_ncol=1, fig_legend_order=None,
-                       vmin=None, vmax=None, alpha=0.8, dot_size=20, fig_name=None,
-                       pad=1.08, w_pad=None, h_pad=None, fig_path=None):
-        """Plot stream using matplotlib and seaborn with palette selection."""
-
-        if fig_path is None:
-            fig_path = self.output_folder
-
-        fig_size = self.figsize
-        color = list(dict.fromkeys(color))  # Remove duplicates in color
-        dict_ann = dict()
-
-        # Prepare annotations (color)
-        for ann in color:
-            if ann in self.adata.obs.columns:
-                dict_ann[ann] = self.adata.obs[ann]
-            elif ann in self.adata.var_names:
-                dict_ann[ann] = self.adata.obs_vector(ann)
-            else:
-                raise ValueError(f"Could not find '{ann}' in `self.adata.obs.columns` or `self.adata.var_names`.")
-
-        # Prepare tree structure
-        flat_tree = self.adata.uns['flat_tree']
-        ft_node_label = nx.get_node_attributes(flat_tree, 'label')
-        label_to_node = {value: key for key, value in nx.get_node_attributes(flat_tree, 'label').items()}
-        if root not in label_to_node.keys():
-            raise ValueError(f"There is no root '{root}'")
-
-        self.add_stream_sc_pos(root=root, dist_scale=dist_scale, dist_pctl=dist_pctl)
-        stream_nodes = self.adata.uns['stream_' + root]['nodes']
-        stream_edges = self.adata.uns['stream_' + root]['edges']
-        df_plot = pd.DataFrame(index=self.adata.obs.index, data=self.adata.obsm['X_stream_' + root],
-                               columns=['pseudotime', 'dist'])
-
-        # Add annotations to the dataframe
-        for ann in color:
-            df_plot[ann] = dict_ann[ann]
-
-        df_plot_shuf = df_plot.sample(frac=1, random_state=100)
-
-        # Legend order handling
-        legend_order = {ann: np.unique(df_plot_shuf[ann]) for ann in color if is_string_dtype(df_plot_shuf[ann])}
-        if fig_legend_order is not None:
-            if not isinstance(fig_legend_order, dict):
-                raise TypeError("`fig_legend_order` must be a dictionary")
-            for ann in fig_legend_order.keys():
-                if ann in legend_order.keys():
-                    legend_order[ann] = fig_legend_order[ann]
-                else:
-                    print(f"'{ann}' is ignored for ordering legend labels due to incorrect name or data type.")
-
-        # Plot using matplotlib and seaborn
-        for i, ann in enumerate(color):
-            fig = plt.figure(figsize=fig_size)
-            ax_i = fig.add_subplot(1, 1, 1)
-
-            if is_string_dtype(df_plot[ann]):
-                # Handle palette based on the number of categories
-                unique_vals = np.unique(df_plot[ann])
-                num_categories = len(unique_vals)
-                palette = color_palette("husl", num_categories)
-                # Seaborn scatterplot for categorical data
-                sc_i = sns.scatterplot(ax=ax_i,
-                                       x='pseudotime', y='dist',
-                                       hue=ann, hue_order=legend_order[ann],
-                                       data=df_plot_shuf,
-                                       alpha=alpha, linewidth=0, s=dot_size,  # Use dot_size for scatterplot size
-                                       palette=palette)
-
-                legend_handles, legend_labels = ax_i.get_legend_handles_labels()
-                ax_i.legend(handles=legend_handles, labels=legend_labels,
-                            bbox_to_anchor=(1, 0.5), loc='center left', ncol=fig_legend_ncol, frameon=False)
-
-                if ann + '_color' not in self.adata.uns_keys():
-                    colors_sns = sc_i.get_children()[0].get_facecolors()
-                    colors_sns_scaled = (255 * colors_sns).astype(int)
-                    self.adata.uns[ann + '_color'] = {df_plot_shuf[ann][i]: '#%02x%02x%02x' % (
-                        colors_sns_scaled[i][0], colors_sns_scaled[i][1], colors_sns_scaled[i][2])
-                                                      for i in np.unique(df_plot_shuf[ann], return_index=True)[1]}
-            else:
-                # Scatterplot for continuous data
-                vmin_i = df_plot[ann].min() if vmin is None else vmin
-                vmax_i = df_plot[ann].max() if vmax is None else vmax
-                sc_i = ax_i.scatter(df_plot_shuf['pseudotime'], df_plot_shuf['dist'],
-                                    c=df_plot_shuf[ann], vmin=vmin_i, vmax=vmax_i, alpha=alpha, s=dot_size)
-                cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.01, fraction=0.05, aspect=40)
-                cbar.solids.set_edgecolor("face")
-                cbar.ax.locator_params(nbins=5)
-
-            # Plot the graph edges (always enabled)
-            for edge_i in stream_edges.keys():
-                branch_i_pos = stream_edges[edge_i]
-                branch_i = pd.DataFrame(branch_i_pos, columns=range(branch_i_pos.shape[1]))
-                for ii in np.arange(start=0, stop=branch_i.shape[0], step=2):
-                    if branch_i.iloc[ii, 0] == branch_i.iloc[ii + 1, 0]:
-                        ax_i.plot(branch_i.iloc[[ii, ii + 1], 0], branch_i.iloc[[ii, ii + 1], 1],
-                                  c='#767070', alpha=0.8)
-                    else:
-                        ax_i.plot(branch_i.iloc[[ii, ii + 1], 0], branch_i.iloc[[ii, ii + 1], 1],
-                                  c='black', alpha=1)
-
-            # Display text labels on graph nodes (always enabled)
-            for node_i in flat_tree.nodes():
-                ax_i.text(stream_nodes[node_i][0], stream_nodes[node_i][1], ft_node_label[node_i],
-                          color='black', fontsize=0.9 * mpl.rcParams['font.size'],
-                          ha='left', va='bottom')
-
-            ax_i.set_xlabel("pseudotime", labelpad=2)
-            ax_i.spines['left'].set_visible(False)
-            ax_i.spines['right'].set_visible(False)
-            ax_i.spines['top'].set_visible(False)
-            ax_i.get_yaxis().set_visible(False)
-            ax_i.locator_params(axis='x', nbins=8)
-            ax_i.tick_params(axis="x", pad=-1)
-
-            ax_i.set_title(ann)
-            plt.tight_layout(pad=pad, h_pad=h_pad, w_pad=w_pad)
-
-            # Generate fig_name if not provided
-            if fig_name is None:
-                fig_name = f"{root}_{ann}.pdf"
-
-            # Save figure with path
-            file_path_S = os.path.join(fig_path, fig_name)
-            if not os.path.exists(os.path.dirname(file_path_S)):
-                os.makedirs(os.path.dirname(file_path_S))
-            plt.savefig(file_path_S, pad_inches=1, bbox_inches='tight', dpi=100)
-            plt.close(fig)
-
     def clean_uns(self):
 
         self.adata.obs['branch_id'] = self.adata.obs['branch_id'].astype('str')
@@ -2591,11 +2496,11 @@ class StreamTrajectory:
                                     fig_path=plot_root_folder,
                                     fig_name=f"{self.analysis_name}_S{root[-1]}_{gene}.pdf")
 
-    def plot_flat_tree(self, root='S0', color=None, dist_scale=0.3,
+    def plot_flat_tree(self, root='S0', color=None, dist_scale=0.4,
                        fig_legend_order=None, fig_legend_ncol=1, fig_ncol=3,
                        vmin=None, vmax=None, fig_path=None, fig_name=None,
                        pad=1.08, w_pad=None, h_pad=None,
-                       alpha=0.8, dot_size=20):  # Added dot_size parameter
+                       alpha=0.8, dot_size=15):  # Added dot_size parameter
         """Plot flat tree layout with cells colored by a specified annotation."""
 
         if fig_path is None:
@@ -2719,3 +2624,141 @@ class StreamTrajectory:
         fig_name = fig_name or f"{self.analysis_name}_{root}_{color[0]}.pdf"
         plt.savefig(os.path.join(fig_path, fig_name), pad_inches=1, bbox_inches='tight', dpi=100)
         plt.close(fig)
+
+
+    def plot_stream_sc(self, root='S0', color=None, dist_scale=0.4, dist_pctl=95,
+                       fig_legend_ncol=1, fig_legend_order=None,
+                       vmin=None, vmax=None, alpha=0.8, dot_size=20, fig_name=None,
+                       pad=1.08, w_pad=None, h_pad=None, fig_path=None):
+        """Plot stream using matplotlib and seaborn with palette selection."""
+
+        if fig_path is None:
+            fig_path = self.output_folder
+
+        fig_size = self.figsize
+        color = list(dict.fromkeys(color))  # Remove duplicates in color
+        dict_ann = dict()
+
+        # Prepare annotations (color)
+        for ann in color:
+            if ann in self.adata.obs.columns:
+                dict_ann[ann] = self.adata.obs[ann]
+            elif ann in self.adata.var_names:
+                dict_ann[ann] = self.adata.obs_vector(ann)
+            else:
+                raise ValueError(f"Could not find '{ann}' in `self.adata.obs.columns` or `self.adata.var_names`.")
+
+        # Prepare tree structure
+        flat_tree = self.adata.uns['flat_tree']
+        ft_node_label = nx.get_node_attributes(flat_tree, 'label')
+        label_to_node = {value: key for key, value in nx.get_node_attributes(flat_tree, 'label').items()}
+        if root not in label_to_node.keys():
+            raise ValueError(f"There is no root '{root}'")
+
+        self.add_stream_sc_pos(root=root, dist_scale=dist_scale, dist_pctl=dist_pctl)
+        stream_nodes = self.adata.uns['stream_' + root]['nodes']
+        stream_edges = self.adata.uns['stream_' + root]['edges']
+        df_plot = pd.DataFrame(index=self.adata.obs.index, data=self.adata.obsm['X_stream_' + root],
+                               columns=['pseudotime', 'dist'])
+
+        # Add annotations to the dataframe
+        for ann in color:
+            df_plot[ann] = dict_ann[ann]
+
+        df_plot_shuf = df_plot.sample(frac=1, random_state=100)
+
+        # Legend order handling
+        legend_order = {ann: np.unique(df_plot_shuf[ann]) for ann in color if is_string_dtype(df_plot_shuf[ann])}
+        if fig_legend_order is not None:
+            if not isinstance(fig_legend_order, dict):
+                raise TypeError("`fig_legend_order` must be a dictionary")
+            for ann in fig_legend_order.keys():
+                if ann in legend_order.keys():
+                    legend_order[ann] = fig_legend_order[ann]
+                else:
+                    print(f"'{ann}' is ignored for ordering legend labels due to incorrect name or data type.")
+
+        # Plot using matplotlib and seaborn
+        for i, ann in enumerate(color):
+            fig = plt.figure(figsize=fig_size)
+            ax_i = fig.add_subplot(1, 1, 1)
+
+            if is_string_dtype(df_plot[ann]):
+                # Handle palette based on the number of categories
+                unique_vals = np.unique(df_plot[ann])
+                num_categories = len(unique_vals)
+                palette = color_palette("husl", num_categories)
+
+                # Sort unique values numerically if they are all digits; otherwise, use alphabetical order
+                if all(str(val).isdigit() for val in unique_vals):  # Check if all values are numeric
+                    unique_vals = sorted(unique_vals, key=lambda x: int(x))  # Sort numerically if possible
+                else:
+                    unique_vals = sorted(unique_vals)  # Default alphabetical sorting for non-numeric values
+
+                # Seaborn scatterplot for categorical data
+                sc_i = sns.scatterplot(ax=ax_i,
+                                       x='pseudotime', y='dist',
+                                       hue=ann, hue_order=unique_vals,
+                                       data=df_plot_shuf,
+                                       alpha=alpha, linewidth=0, s=dot_size,
+                                       palette=palette)
+
+                legend_handles, legend_labels = ax_i.get_legend_handles_labels()
+                ax_i.legend(handles=legend_handles, labels=legend_labels,
+                            bbox_to_anchor=(1, 0.5), loc='center left', ncol=fig_legend_ncol, frameon=False)
+
+                if ann + '_color' not in self.adata.uns_keys():
+                    colors_sns = sc_i.get_children()[0].get_facecolors()
+                    colors_sns_scaled = (255 * colors_sns).astype(int)
+                    self.adata.uns[ann + '_color'] = {df_plot_shuf[ann][i]: '#%02x%02x%02x' % (
+                        colors_sns_scaled[i][0], colors_sns_scaled[i][1], colors_sns_scaled[i][2])
+                                                      for i in np.unique(df_plot_shuf[ann], return_index=True)[1]}
+            else:
+                # Scatterplot for continuous data
+                vmin_i = df_plot[ann].min() if vmin is None else vmin
+                vmax_i = df_plot[ann].max() if vmax is None else vmax
+                sc_i = ax_i.scatter(df_plot_shuf['pseudotime'], df_plot_shuf['dist'],
+                                    c=df_plot_shuf[ann], vmin=vmin_i, vmax=vmax_i, alpha=alpha, s=dot_size)
+                cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.01, fraction=0.05, aspect=40)
+                cbar.solids.set_edgecolor("face")
+                cbar.ax.locator_params(nbins=5)
+
+            # Plot the graph edges (always enabled)
+            for edge_i in stream_edges.keys():
+                branch_i_pos = stream_edges[edge_i]
+                branch_i = pd.DataFrame(branch_i_pos, columns=range(branch_i_pos.shape[1]))
+                for ii in np.arange(start=0, stop=branch_i.shape[0], step=2):
+                    if branch_i.iloc[ii, 0] == branch_i.iloc[ii + 1, 0]:
+                        ax_i.plot(branch_i.iloc[[ii, ii + 1], 0], branch_i.iloc[[ii, ii + 1], 1],
+                                  c='#767070', alpha=0.8)
+                    else:
+                        ax_i.plot(branch_i.iloc[[ii, ii + 1], 0], branch_i.iloc[[ii, ii + 1], 1],
+                                  c='black', alpha=1)
+
+            # Display text labels on graph nodes (always enabled)
+            for node_i in flat_tree.nodes():
+                ax_i.text(stream_nodes[node_i][0], stream_nodes[node_i][1], ft_node_label[node_i],
+                          color='black', fontsize=0.9 * plt.rcParams['font.size'],
+                          ha='left', va='bottom')
+
+            ax_i.set_xlabel("pseudotime", labelpad=2)
+            ax_i.spines['left'].set_visible(False)
+            ax_i.spines['right'].set_visible(False)
+            ax_i.spines['top'].set_visible(False)
+            ax_i.get_yaxis().set_visible(False)
+            ax_i.locator_params(axis='x', nbins=8)
+            ax_i.tick_params(axis="x", pad=-1)
+
+            ax_i.set_title(ann)
+            plt.tight_layout(pad=pad, h_pad=h_pad, w_pad=w_pad)
+
+            # Generate fig_name if not provided
+            if fig_name is None:
+                fig_name = f"{root}_{ann}.pdf"
+
+            # Save figure with path
+            file_path_S = os.path.join(fig_path, fig_name)
+            if not os.path.exists(os.path.dirname(file_path_S)):
+                os.makedirs(os.path.dirname(file_path_S))
+            plt.savefig(file_path_S, pad_inches=1, bbox_inches='tight', dpi=100)
+            plt.close(fig)
