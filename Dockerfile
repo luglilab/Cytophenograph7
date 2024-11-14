@@ -14,36 +14,27 @@ SHELL ["/bin/bash", "--login", "-c"]
 
 # Create conda environment and install Python 3.11 and primary packages
 RUN conda create -n Cytophenograph7 python=3.11 hnswlib r-base && \
-    conda activate Cytophenograph7 && \
-    pip install pyVIA fcsy && \
-    pip install git+https://github.com/saeyslab/FlowSOM_Python
+    conda run -n Cytophenograph7 pip install pyVIA fcsy && \
+    conda run -n Cytophenograph7 pip install git+https://github.com/saeyslab/FlowSOM_Python
 
 # R and Bioconductor packages
-RUN conda activate Cytophenograph7 && \
-    conda install -c conda-forge r-devtools r-kohonen r-tzdb r-readxl r-readr -y && \
-    conda install -c bioconda bioconductor-sva -y
+RUN conda run -n Cytophenograph7 conda install -c conda-forge r-devtools r-kohonen r-tzdb r-readxl r-readr -y && \
+    conda run -n Cytophenograph7 conda install -c bioconda bioconductor-sva -y
 
 # Additional Python packages
-RUN conda activate Cytophenograph7 && \
-    pip install fasttreeshap elpigraph-python scanpro && \
-    conda install -c conda-forge pacmap pypdf -y
+RUN conda run -n Cytophenograph7 pip install fasttreeshap elpigraph-python  && \
+    conda run -n Cytophenograph7 conda install -c conda-forge pacmap pypdf -y
 
 # Extra dependencies for Cytophenograph7
-RUN conda activate Cytophenograph7 && \
-    pip install igraph scanpy==1.9.1 phenograph==1.5.7 openpyxl && \
-    conda install -c conda-forge matplotlib gcc python-annoy scikit-image -y && \
-    pip install scanorama==1.6
+RUN conda run -n Cytophenograph7 pip install phenograph==1.5.7 openpyxl && \
+    conda run -n Cytophenograph7 conda install -c conda-forge matplotlib gcc python-annoy scikit-image -y
 
 # Install FlowSOM within Cytophenograph7 environment
-RUN conda activate Cytophenograph7 && \
-    pip install -e /Cytophenograph7/FlowSOM_LugliLab
+RUN conda run -n Cytophenograph7 pip install -e /Cytophenograph7/FlowSOM_LugliLab
 
-# Install R package for FlowAI
-RUN conda activate Cytophenograph7 && \
-    Rscript -e "if (!requireNamespace('flowAI', quietly=TRUE)) install.packages('flowAI', repos='https://cloud.r-project.org')"
 
 # Set working directory
 WORKDIR /Cytophenograph7
 
 # Command to run Cytophenograph7 (modify this if specific script or parameters are needed)
-CMD ["python", "/Cytophenograph7/cytophenograph.v7.py"]
+CMD ["conda", "run", "-n", "Cytophenograph7", "python", "/Cytophenograph7/cytophenograph.v7.py"]
