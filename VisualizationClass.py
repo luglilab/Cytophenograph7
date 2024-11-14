@@ -177,6 +177,10 @@ class Visualization:
             self.FREQUENCY_folder = os.path.join(self.output_folder, "BARPLOT_FREQUENCY")
             self.createdir(self.FREQUENCY_folder)
 
+            # Create a Cluster subfolder for general cluster frequency plots
+            cluster_folder = os.path.join(self.FREQUENCY_folder, "Cluster")
+            self.createdir(cluster_folder)
+
             # Plot normalized frequency of 'pheno_leiden' by 'Sample'
             fig, ax1 = plt.subplots(figsize=(17 / 2.54, 17 / 2.54))
             self.adata.obs.groupby("pheno_leiden")["Sample"].value_counts(normalize=True).unstack().plot.barh(
@@ -186,13 +190,18 @@ class Visualization:
             ax1.grid(False)
             ax1.legend(bbox_to_anchor=(1.2, 1.0))
 
-            # Save normalized frequency plot
-            fig.savefig(f"{self.FREQUENCY_folder}/ClusterFrequencyNormalized.pdf", dpi=self.dpi, bbox_inches='tight')
-            fig.savefig(f"{self.FREQUENCY_folder}/ClusterFrequencyNormalized.svg", dpi=self.dpi, bbox_inches='tight')
+            # Save normalized frequency plot for 'Sample' in the Cluster subfolder
+            fig.savefig(f"{cluster_folder}/Cluster_Frequency_Normalized_BarPlot.pdf", dpi=self.dpi, bbox_inches='tight')
+            fig.savefig(f"{cluster_folder}/Cluster_Frequency_Normalized_BarPlot.svg", dpi=self.dpi, bbox_inches='tight')
 
             # Plot normalized frequency for each feature in `feattoplot`
             for feat in self.feattoplot:
                 if feat != "cluster" and self.adata.obs[feat].nunique() > 1:
+                    # Create a subfolder for each feature within the frequency folder
+                    feature_folder = os.path.join(self.FREQUENCY_folder, feat)
+                    self.createdir(feature_folder)
+
+                    # Plot normalized frequency for the feature
                     fig, ax3 = plt.subplots(figsize=(17 / 2.54, 17 / 2.54))
                     self.adata.obs.groupby(feat)["pheno_leiden"].value_counts(normalize=True).unstack().plot.barh(
                         stacked=True, legend=False, ax=ax3, color=self.palette, fontsize=5, linewidth=0.2)
@@ -201,11 +210,11 @@ class Visualization:
                     ax3.grid(False)
                     ax3.legend(bbox_to_anchor=(1.2, 1.0))
 
-                    # Save feature-specific plot
-                    fig.savefig(f"{self.FREQUENCY_folder}/{feat}ClusterFrequencyNormalized.pdf", dpi=self.dpi,
+                    # Save feature-specific plot in its respective subfolder with a clearer name
+                    fig.savefig(f"{feature_folder}/{feat}_Cluster_Frequency_Normalized_BarPlot.pdf", dpi=self.dpi,
                                 bbox_inches='tight')
 
-            # Plot unnormalized frequency of 'pheno_leiden' by 'Sample'
+            # Plot unnormalized frequency of 'pheno_leiden' by 'Sample' in the Cluster subfolder
             fig, ax2 = plt.subplots(figsize=(17 / 2.54, 17 / 2.54))
             self.adata.obs.groupby("pheno_leiden")["Sample"].value_counts(normalize=False).unstack().plot.barh(
                 stacked=True, legend=False, ax=ax2, color=self.palette, linewidth=0.5)
@@ -215,9 +224,10 @@ class Visualization:
             ax2.legend(bbox_to_anchor=(1.2, 1.0), fontsize=12, frameon=False)
 
             # Save unnormalized frequency plot
-            fig.savefig(f"{self.FREQUENCY_folder}/ClusterFrequencyNotNormalized.pdf", dpi=self.dpi, bbox_inches='tight')
+            fig.savefig(f"{cluster_folder}/Cluster_Frequency_Unnormalized_BarPlot.pdf", dpi=self.dpi,
+                        bbox_inches='tight')
 
-            # Now, create bar plots and dendrograms for each variable in `feattoplot`
+            # Now, create bar plots with dendrograms for each variable in `feattoplot`
             for group_col in self.feattoplot:
                 if group_col == "cluster" or self.adata.obs[group_col].nunique() <= 1:
                     continue  # Skip if there is only one unique value in group_col
@@ -259,10 +269,10 @@ class Visualization:
                                    fontsize=12)
                     ax_bar.text(0.5, 0.5, f'No data available for {group_col}', ha='center', va='center', fontsize=12)
 
-                # Create subfolder for each group_col and save the figure
+                # Create subfolder for each group_col and save the dendrogram plot
                 group_folder = os.path.join(self.FREQUENCY_folder, group_col)
                 os.makedirs(group_folder, exist_ok=True)
-                fig.savefig(os.path.join(group_folder, f"SampleFrequency_{group_col}_Clustered.pdf"),
+                fig.savefig(os.path.join(group_folder, f"{group_col}_Frequency_Dendrogram_BarPlot.pdf"),
                             dpi=self.dpi, bbox_inches='tight', format="pdf")
         else:
             pass  # Do nothing if runtime is 'UMAP'
@@ -378,7 +388,7 @@ class Visualization:
         sc.pl.matrixplot(
             sc.pp.scale(self.adata, max_value=6, copy=True, layer="raw_value"),
             list(self.adata.var_names), feature,
-            dendrogram=True, vmin=-1, vmax=1, cmap='RdBu_r', layer="raw_value",
+            dendrogram=True, vmin=-2, vmax=2, cmap='RdBu_r', layer="raw_value",
             show=False, swap_axes=False, use_raw=False, log=False,
             save=f"{file_prefix}_z_score.pdf"
         )

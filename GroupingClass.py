@@ -34,51 +34,93 @@ class Grouping:
             os.makedirs(path)
 
     def export_data(self, data, output_folder, filename):
-        csv_path = os.path.join(output_folder, f"{filename}.csv")
+        """
+        Exports data to CSV and FCS formats within respective subfolders.
+
+        Parameters:
+        - data: pd.DataFrame, the data to export.
+        - output_folder: str, the main folder where subfolders 'CSV' and 'FCS' will be created.
+        - filename: str, the base name for the output files.
+        """
+        # Create CSV and FCS subdirectories within the output folder
+        csv_folder = os.path.join(output_folder, "CSV")
+        fcs_folder = os.path.join(output_folder, "FCS")
+        os.makedirs(csv_folder, exist_ok=True)
+        os.makedirs(fcs_folder, exist_ok=True)
+
+        # Export to CSV
+        csv_path = os.path.join(csv_folder, f"{filename}.csv")
         data.to_csv(csv_path, header=True, index=False)
-        fcs_path = os.path.join(output_folder, f"{filename}.fcs")
+
+        # Export to FCS
+        fcs_path = os.path.join(fcs_folder, f"{filename}.fcs")
         fcsy.write_fcs(data, fcs_path)
 
     def groupbycluster(self):
+        """
+        Groups data by cluster and exports each cluster's data to CSV and FCS files in separate subfolders.
+        """
+        # Set up main output directory for clusters
         cluster_output_path = os.path.join(self.output_folder, f"Cluster{self.tool}")
         self.createdir(cluster_output_path)
+
+        # Ensure cluster column is treated as integers
         self.adata_original.obs['cluster'] = self.adata_original.obs['cluster'].astype(int)
 
         for cluster in self.adata_original.obs['cluster'].unique():
+            # Filter data by cluster and convert to integer format
             self.tmp = self.adata_original[self.adata_original.obs['cluster'] == cluster].to_df().astype(int)
+
+            # Add UMAP coordinates if required
             if self.runtime == 'Full':
                 umap_df = pd.DataFrame(self.adata_original.obsm['X_umap'], index=self.adata_original.obs_names,
                                        columns=['UMAP_1', 'UMAP_2'])
                 self.tmp = pd.merge(self.tmp, umap_df, left_index=True, right_index=True)
+
+            # Add cluster label as a column
             self.tmp[self.tool] = cluster
-            self.export_data(self.tmp, cluster_output_path, f"{self.analysis_name}_{cluster}")
+
+            # Export data for the current cluster to CSV and FCS formats in respective subfolders
+            self.export_data(self.tmp, cluster_output_path, f"{self.analysis_name}_Cluster_{cluster}")
 
     def groupbysample(self):
+        """
+        Groups data by sample and exports each sample's data to CSV and FCS files in separate subfolders.
+        """
+        # Set up main output directory for samples
         sample_output_path = os.path.join(self.output_folder, f"Sample{self.tool}")
         self.createdir(sample_output_path)
+
+        # Prepare data with 'Sample' as index and ensure integer values
         self.tmp = self.adata_original.to_df().astype(int)
         self.tmp.set_index(self.adata.obs['Sample'], inplace=True)
 
+        # Add clustering data if available
         if self.runtime != 'UMAP':
             self.adata_original.obs['cluster'] = self.adata_original.obs['cluster'].astype(int)
             cluster_frequency_path = os.path.join(self.output_folder, f"ClusterFrequency{self.tool}")
             self.createdir(cluster_frequency_path)
 
+        # Add UMAP coordinates if required
         if self.runtime != 'Clustering':
             self.tmp['UMAP_1'] = self.adata_original.obsm['X_umap'][:, 0]
             self.tmp['UMAP_2'] = self.adata_original.obsm['X_umap'][:, 1]
 
+        # Add cluster labels to data and export
         if self.runtime != 'UMAP':
             self.tmp[self.tool] = self.adata_original.obs['cluster'].values
             self.tmp['cluster'] = self.adata_original.obs['cluster'].values
             unique_filenames = self.adata_original.obs['Sample'].unique()
             unique_clusters = self.adata_original.obs['cluster'].unique()
             self._generate_cluster_frequency_and_count(unique_clusters)
+
+            # Export data for each sample to CSV and FCS formats in respective subfolders
             del self.tmp['cluster']
             for filename in unique_filenames:
                 sample_data = self.tmp.loc[self.tmp.index == filename]
                 self.export_data(sample_data, sample_output_path, f"{filename}_{self.analysis_name}")
         else:
+            # Handle export without clustering if runtime is 'UMAP'
             self._export_samples_without_clustering()
 
     def _export_samples_without_clustering(self):
