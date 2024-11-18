@@ -30,8 +30,6 @@ def parse_arguments():
                       help='Perform batch correction with cyCombine.')
     parser.add_option('-c', type='choice', choices=['Phenograph', 'VIA', 'FlowSOM'], dest="clustering",
                       default="Phenograph", help='Tool selecting for clustering. Options: [Phenograph, VIA, FlowSOM].')
-    parser.add_option('-d', action="store", dest="mindist", default=0.5, type=float,
-                      help='min_dist parameter for UMAP generation.')
     parser.add_option('-e', type='choice', choices=['Sample', 'Cell_type', 'ID', 'EXP', 'Time_point', 'Condition'],
                       dest="batchcov", default="Sample", help='Covariate to correct with cyCombine.')
     parser.add_option('-f', type='choice', choices=['All', 'Balanced', 'Fixed'], dest="downsampling",
@@ -52,8 +50,6 @@ def parse_arguments():
                       help='Excel file with metadata: Sample-Cell_type-EXP-ID-Time_point-Condition-Count.')
     parser.add_option('-r', type='choice', choices=['Full', 'UMAP', 'Clustering'], dest="runtime",
                       default="Full", help='Runtime option: [Full, UMAP, Clustering].')
-    parser.add_option('-s', action="store", dest="spread", default=1.0, type=float,
-                      help='Spread parameter for UMAP generation.')
     parser.add_option('-t', action="store", dest="thread", type=int, default=1, help='Number of jobs.')
     parser.add_option('-w', action="store", dest="knn", default=30, type=int,
                       help='Number of K-Nearest Neighbors for VIA. Range: 5-100. Default: 30')
@@ -79,6 +75,10 @@ def parse_arguments():
                       help="Set the minimum-maximum ratio (MN_ratio). Default: 0.5. Range: 0.1-2.0.")
     parser.add_option('--FP_ratio', action="store", dest="FP_ratio", type=float, default=2.0,
                       help="Set the false positive ratio (FP_ratio). Default: 2.0. Range: 1.0-5.0.")
+    parser.add_option('-s', action="store", dest="spread", default=1.0, type=float,
+                      help='Spread parameter for UMAP generation. Range: 0.1-5.0.')
+    parser.add_option('-d', action="store", dest="mindist", default=0.5, type=float,
+                      help='min_dist parameter for UMAP generation. Range: 0.1-1.0.')
 
     return parser.parse_args()
 
