@@ -19,7 +19,7 @@ def parse_arguments():
     :return: Parsed arguments.
     """
     parser = optparse.OptionParser(
-        usage='python ./Cytophenograph/cytophenograph.v7.py -i $abs_path/Cytophenograph/Test_dataset/CD8_Panel_II_channelvalues_GA_downSampled/ -o $abs_path/Cytophenograph/output_test -k 300 -m $abs_path/Cytophenograph/Test_dataset/CD8_bulk_markers_to_exclude.txt -n Test -t 10 -p $abs_path/Cytophenograph/Test_dataset/Info_file_bulk_Test.xlsx -c VIA',
+        usage='python ./Cytophenograph/cytophenograph.v7.py [options]',
         version='7.0'
     )
     parser.add_option('-a', action="store_true", dest="arcsin", default=False,
@@ -79,6 +79,11 @@ def parse_arguments():
                       help='Spread parameter for UMAP generation. Range: 0.1-5.0.')
     parser.add_option('-d', action="store", dest="mindist", default=0.5, type=float,
                       help='min_dist parameter for UMAP generation. Range: 0.1-1.0.')
+
+    # Check for no arguments
+    if len(sys.argv) == 1:
+        parser.print_help()
+        sys.exit(1)  # Exit with error code to indicate no arguments provided
 
     return parser.parse_args()
 
