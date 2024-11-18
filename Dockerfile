@@ -12,29 +12,33 @@ RUN git clone https://github.com/luglilab/Cytophenograph7 /Cytophenograph7
 # Ensure commands use bash with conda activated
 SHELL ["/bin/bash", "--login", "-c"]
 
+# Add conda channels
+RUN conda config --add channels conda-forge && \
+    conda config --add channels bioconda && \
+    conda config --add channels bpteague
+
 # Create conda environment and install Python 3.11 and primary packages
-RUN conda create -n Cytophenograph7 python=3.11 hnswlib r-base && \
-    conda run -n Cytophenograph7 pip install pyVIA fcsy && \
+RUN conda create -n Cytophenograph7 python=3.11 hnswlib r-base -y && \
     conda run -n Cytophenograph7 pip install git+https://github.com/saeyslab/FlowSOM_Python
+
+# Install Python packages, including pandas
+RUN conda run -n Cytophenograph7 pip install pandas fasttreeshap elpigraph-python && \
+    conda run -n Cytophenograph7 conda install -c conda-forge pacmap pypdf -y
 
 # R and Bioconductor packages
 RUN conda run -n Cytophenograph7 conda install -c conda-forge r-devtools r-kohonen r-tzdb r-readxl r-readr -y && \
-    conda run -n Cytophenograph7 conda install -c bioconda bioconductor-sva -y
-
-# Additional Python packages
-RUN conda run -n Cytophenograph7 pip install fasttreeshap elpigraph-python  && \
-    conda run -n Cytophenograph7 conda install -c conda-forge pacmap pypdf -y
+    conda run -n Cytophenograph7 Rscript -e "if (!requireNamespace('BiocManager', quietly=TRUE)) install.packages('BiocManager', repos='http://cran.us.r-project.org')" && \
+    conda run -n Cytophenograph7 Rscript -e "BiocManager::install('sva')"
 
 # Extra dependencies for Cytophenograph7
 RUN conda run -n Cytophenograph7 pip install phenograph==1.5.7 openpyxl && \
     conda run -n Cytophenograph7 conda install -c conda-forge matplotlib gcc python-annoy scikit-image -y
 
-# Install FlowSOM within Cytophenograph7 environment
-RUN conda run -n Cytophenograph7 pip install -e /Cytophenograph7/FlowSOM_LugliLab
-
+RUN conda run -n Cytophenograph7 pip install pyVIA==0.2.4
+RUN conda run -n Cytophenograph7 pip install fcsy
 
 # Set working directory
 WORKDIR /Cytophenograph7
 
-# Command to run Cytophenograph7 (modify this if specific script or parameters are needed)
-CMD ["conda", "run", "-n", "Cytophenograph7", "python", "/Cytophenograph7/cytophenograph.v7.py"]
+# Entry point to ensure the environment is active and accept additional arguments
+ENTRYPOINT ["/bin/bash", "-c", "/opt/conda/envs/Cytophenograph7/bin/python /Cytophenograph7/cytophenograph.v7.py"]
