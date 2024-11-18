@@ -61,8 +61,6 @@ def parse_arguments():
                       help='Exact number of clusters for meta-clustering. Max: 31.')
     parser.add_option('-z', action="store", dest="resolution", default=1.0, type=float,
                       help='Resolution for VIA clustering. Range: 0.2-1.5. Default: 1.0')
-    parser.add_option('-j', action="store_true", dest="transformation", default=False,
-                      help='Apply transformation to the data. Default: False')
     parser.add_option('--dimensionality_reduction', type='choice', choices=['UMAP', 'PACMAP'],
                       dest="dimensionality_reduction", default="UMAP",
                       help='Dimensionality reduction method: [UMAP, PaCMAP]. Default: UMAP')
@@ -77,6 +75,10 @@ def parse_arguments():
                       help="Activate or deactivate group features combination. Default: False.")
     parser.add_option('--explainability', action="store_true", dest="explainability", default=False,
                       help="Enable explainability analysis (e.g., SHAP). Default: False.")
+    parser.add_option('--MN_ratio', action="store", dest="MN_ratio", type=float, default=0.5,
+                      help="Set the minimum-maximum ratio (MN_ratio). Default: 0.5. Range: 0.1-2.0.")
+    parser.add_option('--FP_ratio', action="store", dest="FP_ratio", type=float, default=2.0,
+                      help="Set the false positive ratio (FP_ratio). Default: 2.0. Range: 1.0-5.0.")
 
     return parser.parse_args()
 
@@ -137,7 +139,9 @@ def main():
             path_cycombine=os.path.dirname(os.path.realpath(__file__)) + '/cycombine.Rscript',
             markertoinclude=DictInfo["markertoinclude"],
             marker_array=DictInfo["markertoexclude"],
-            dimensionality_reduction=options.dimensionality_reduction
+            dimensionality_reduction=options.dimensionality_reduction,
+            MN_ratio=options.MN_ratio,
+            FP_ratio=options.FP_ratio
         )
 
         # Perform clustering and further analysis if not UMAP-only

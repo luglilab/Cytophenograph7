@@ -36,6 +36,7 @@ RUN conda run -n Cytophenograph7 pip install phenograph==1.5.7 openpyxl && \
 
 RUN conda run -n Cytophenograph7 pip install pyVIA==0.2.4
 RUN conda run -n Cytophenograph7 pip install fcsy
+RUN conda run -n Cytophenograph7 pip install scipy==1.14.1
 
 # Set working directory
 WORKDIR /Cytophenograph7

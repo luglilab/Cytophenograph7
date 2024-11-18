@@ -29,7 +29,7 @@ class Clustering:
 
     def __init__(self, adata, output_folder, method, k_coef, knn, resolution, maxclus, thread, runtime, batchcov, batch,
                  root_user, fnull, path_cycombine,
-                 markertoinclude, marker_array, dimensionality_reduction="UMAP"):
+                 markertoinclude, marker_array, dimensionality_reduction="UMAP",MN_ratio=0.5, FP_ratio=2.0):
         """
         Initialize the Clustering class with the given parameters.
 
@@ -119,7 +119,9 @@ class Clustering:
             self.adata.obsm['X_umap'] = umap.UMAP().fit_transform(self.adata.X)
         elif self.dimensionality_reduction.lower() == "pacmap":
             self.log.info("Running PaCMAP dimensionality reduction.")
-            pacmap_reducer = pacmap.PaCMAP(n_components=2, random_state=42)
+            pacmap_reducer = pacmap.PaCMAP(n_components=2, random_state=42,
+                                           MN_ratio=self.MN_ratio,
+                                           FP_ratio=self.FP_ratio)
             self.adata.obsm['X_umap'] = pacmap_reducer.fit_transform(self.adata.X)
         else:
             raise ValueError(f"Unsupported dimensionality reduction method: {self.dimensionality_reduction}")
