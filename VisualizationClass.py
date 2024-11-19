@@ -88,25 +88,24 @@ class Visualization:
     def plot_umap(self):
         """
         Generates UMAP plots and saves them in PDF and SVG formats in designated folders.
+        Depending on the runtime mode, it performs the necessary plotting tasks.
         """
+        if self.runtime not in ['Full', 'UMAP']:
+            return  # Exit if runtime does not require UMAP generation
+
+        # Common setup for all UMAP modes
+        self.setup_umap_directories()
+        #self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
+        self.dotsize = 30
+
+        # Plot features and feature groups for both 'Full' and 'UMAP' runtimes
+        self.plot_features()
+        self.plot_feature_groups()
+        self.scale_data_and_plot_expression()
+
+        # Additional plotting for 'Full' runtime
         if self.runtime == 'Full':
-            self.setup_umap_directories()
-            self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
-            self.dotsize = 30
-
-            # Plot clustering UMAPs
             self.plot_umap_cluster()
-            self.plot_features()
-            self.plot_feature_groups()
-
-            # Scale and plot expression UMAPs
-            self.scale_data_and_plot_expression()
-
-        elif self.runtime == 'UMAP':
-            self.setup_umap_directories()
-            self.scale_data()
-            self.plot_expression_layer("scaled01")
-            self.plot_features()
 
     def setup_umap_directories(self):
         """Creates necessary directories for UMAP plots."""
@@ -173,6 +172,7 @@ class Visualization:
         Generates normalized and unnormalized frequency plots and organizes them in subfolders.
         """
         if self.runtime != 'UMAP':
+            self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
             # Prepare the main frequency folder
             self.FREQUENCY_folder = os.path.join(self.output_folder, "BARPLOT_FREQUENCY")
             self.createdir(self.FREQUENCY_folder)
@@ -430,19 +430,25 @@ class Visualization:
         """
         Generates PACMAP plots and saves them as PDFs in organized folders.
         """
+        if self.runtime not in ['Full', 'UMAP']:
+            return  # Exit if runtime does not require UMAP generation
+
+
+        self.setup_pacmap_directories()
+       #self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
+        self.dotsize = 30
+
+        # Generate PACMAP embedding
+        self.run_pacmap()
+
+        # Plot PACMAP with clustering and features
+
+        self.plot_features_pacmap()
+        self.plot_feature_groups_pacmap()
+
+        # Additional plotting for 'Full' runtime
         if self.runtime == 'Full':
-            self.setup_pacmap_directories()
-            self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
-            self.dotsize = 30
-
-            # Generate PACMAP embedding
-            self.run_pacmap()
-
-            # Plot PACMAP with clustering and features
             self.plot_pacmap_cluster()
-            self.plot_features_pacmap()
-            self.plot_feature_groups_pacmap()
-
             # Scale and plot expression PACMAPs
             self.scale_data_and_plot_expression_pacmap()
 
@@ -576,19 +582,39 @@ class Visualization:
         """
         Removes a specified string from the filenames of all PDF files in the given folders.
         """
-        for folder_path in [self.subfolder3,self.PACMAP_subfolder,self.PACMAP_subfolder2]:
-            # Check if the folder exists
-            if not os.path.isdir(folder_path):
-                print(f"The folder '{folder_path}' does not exist. Skipping.")
-                continue
-            # Iterate through all files in the folder
-            for filename in os.listdir(folder_path):
-                # Check if the file is a PDF and contains the string to remove
-                if filename.endswith(".pdf") and "umap" in filename:
-                    # Define the old and new file paths
-                    old_file_path = os.path.join(folder_path, filename)
-                    new_filename = filename.replace("umap", "")
-                    new_file_path = os.path.join(folder_path, new_filename)
+        if self.runtime == "UMAP":
+            for folder_path in [self.PACMAP_subfolder, self.PACMAP_subfolder2]:
+                # Check if the folder exists
+                if not os.path.isdir(folder_path):
+                    print(f"The folder '{folder_path}' does not exist. Skipping.")
+                    continue
+                # Iterate through all files in the folder
+                for filename in os.listdir(folder_path):
+                    # Check if the file is a PDF and contains the string to remove
+                    if filename.endswith(".pdf") and "umap" in filename:
+                        # Define the old and new file paths
+                        old_file_path = os.path.join(folder_path, filename)
+                        new_filename = filename.replace("umap", "")
+                        new_file_path = os.path.join(folder_path, new_filename)
 
-                    # Rename the file
-                    os.rename(old_file_path, new_file_path)
+                        # Rename the file
+                        os.rename(old_file_path, new_file_path)
+        else:
+            for folder_path in [self.subfolder3, self.PACMAP_subfolder, self.PACMAP_subfolder2]:
+                # Check if the folder exists
+                if not os.path.isdir(folder_path):
+                    print(f"The folder '{folder_path}' does not exist. Skipping.")
+                    continue
+                # Iterate through all files in the folder
+                for filename in os.listdir(folder_path):
+                    # Check if the file is a PDF and contains the string to remove
+                    if filename.endswith(".pdf") and "umap" in filename:
+                        # Define the old and new file paths
+                        old_file_path = os.path.join(folder_path, filename)
+                        new_filename = filename.replace("umap", "")
+                        new_file_path = os.path.join(folder_path, new_filename)
+
+                        # Rename the file
+                        os.rename(old_file_path, new_file_path)
+
+

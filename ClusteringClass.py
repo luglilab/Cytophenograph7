@@ -29,7 +29,8 @@ class Clustering:
 
     def __init__(self, adata, output_folder, method, k_coef, knn, resolution, maxclus, thread, runtime, batchcov, batch,
                  root_user, fnull, path_cycombine,
-                 markertoinclude, marker_array, dimensionality_reduction="UMAP",MN_ratio=0.5, FP_ratio=2.0):
+                 markertoinclude, marker_array, dimensionality_reduction="UMAP",
+                 MN_ratio=0.5, FP_ratio=2.0,n_neighbors=10,mindist=0.5):
         """
         Initialize the Clustering class with the given parameters.
 
@@ -66,6 +67,10 @@ class Clustering:
         self.marker_array = marker_array
         self.dimensionality_reduction = dimensionality_reduction
         self.log = LoggerSetup.setup_logging()
+        self.MN_ratio = MN_ratio
+        self.FP_ratio = FP_ratio
+        self.n_neighbors = n_neighbors
+        self.mindist = mindist
 
     sc.settings.verbosity = 0
 
@@ -74,8 +79,8 @@ class Clustering:
         Executes clustering analysis on the dataset using the specified method ('phenograph', 'flowsom', or 'via').
         :return: Updated AnnData object with clustering results.
         """
-        self.log.info("PART 2")
-        self.log.info(f"{self.method.capitalize()} Clustering")
+        self.log.info("PART 2: Clustering Analysis")
+        self.log.info(f"Using {self.method.capitalize()} for clustering.")
 
         # Log markers used and excluded for clustering
         self._log_markers()
@@ -83,21 +88,37 @@ class Clustering:
         # Backup the original AnnData object
         self.adataback = self.adata.copy()
 
-        # Subset AnnData and prepare data
+        # Subset and prepare data
         self._prepare_data()
 
         # Perform batch correction if specified
-        if self.batchbool is True:
+        if self.batchbool:
             self._batch_correction()
 
-        # Standardize data
+        # Standardize the dataset
+        self.log.info("Standardizing data...")
         self.adata.X = StandardScaler().fit_transform(self.adata.X)
 
-        # Run dimensionality reduction if specified
-        if self.runtime == 'Full':
+        # Perform dimensionality reduction if required
+        if self.runtime in ['Full', 'UMAP']:
+            self.log.info("Performing dimensionality reduction...")
             self._run_dimensionality_reduction()
 
-        # Execute clustering based on the specified method
+        # Execute clustering if required
+        if self.runtime in ['Full', 'Clustering']:
+            self.log.info("Running clustering algorithm...")
+            self._execute_clustering()
+
+        # Update AnnData with clustering results
+        self._update_results()
+
+        self.log.info("Clustering analysis complete.")
+        return self.adata
+
+    def _execute_clustering(self):
+        """
+        Executes the clustering algorithm based on the specified method.
+        """
         if self.method.lower() == 'phenograph':
             self._run_phenograph()
         elif self.method.lower() == 'flowsom':
@@ -107,16 +128,14 @@ class Clustering:
         else:
             raise ValueError(f"Unsupported clustering method: {self.method}")
 
-        # Update AnnData with clustering results
-        self._update_results()
-
-        return self.adata
-
     def _run_dimensionality_reduction(self):
         """Runs the specified dimensionality reduction method on the data."""
         if self.dimensionality_reduction.lower() == "umap":
             self.log.info("Running UMAP dimensionality reduction.")
-            self.adata.obsm['X_umap'] = umap.UMAP().fit_transform(self.adata.X)
+            self.adata.obsm['X_umap'] = umap.UMAP().fit_transform(self.adata.X,
+                                                                  min_dist = self.mindist,
+                                                                  n_neighbors = self.n_neighbors,
+                                                                  metric='euclidean')
         elif self.dimensionality_reduction.lower() == "pacmap":
             self.log.info("Running PaCMAP dimensionality reduction.")
             pacmap_reducer = pacmap.PaCMAP(n_components=2, random_state=42,
@@ -206,14 +225,23 @@ class Clustering:
         self.communities = p.labels
 
     def _update_results(self):
-        """Updates the AnnData object with clustering results."""
-        self.adata.obs['pheno_leiden'] = pd.Categorical(self.communities)
-        self.adata.obs['cluster'] = pd.Categorical(self.communities)
+        """
+        Updates the AnnData object with clustering results and UMAP coordinates.
+        Modifies both the main `adata` and its backup `adataback` based on the runtime mode.
+        """
+        # Update clustering results for 'Full' and 'Clustering' runtimes
+        if self.runtime in ['Full', 'Clustering']:
+            cluster_categories = pd.Categorical(self.communities)
+            self.adata.obs['pheno_leiden'] = cluster_categories
+            self.adata.obs['cluster'] = cluster_categories
 
-        self.adataback.obs['pheno_leiden'] = pd.Categorical(self.communities)
-        self.adataback.obs['cluster'] = pd.Categorical(self.communities)
-        if 'X_umap' in self.adata.obsm:
-            self.adataback.obsm['X_umap'] = self.adata.obsm['X_umap']
+            self.adataback.obs['pheno_leiden'] = cluster_categories
+            self.adataback.obs['cluster'] = cluster_categories
+
+        # Update UMAP coordinates for 'Full' and 'UMAP' runtimes
+        if self.runtime in ['Full', 'UMAP']:
+            if 'X_umap' in self.adata.obsm:
+                self.adataback.obsm['X_umap'] = self.adata.obsm['X_umap']
 
     def subset_adata_by_cluster(self, cluster_key="pheno_leiden", fraction=0.1, random_state=42):
         """
@@ -303,10 +331,10 @@ class Clustering:
             #class_names = [str(c) for c in class_names]
             # Plot SHAP summary for all clusters with ordered class names
             # print(list(range(len(self.adata.obs["pheno_leiden"].unique()))))
-            shap.summary_plot(shap_values, X_test, plot_type="bar", color=cmap,
-                              feature_names=self.adata.var_names,
-                              max_display=len(self.adata.var.index),
-                              class_names=list(range(len(self.adata.obs["pheno_leiden"].unique()))), show=False)
+            # shap.summary_plot(shap_values, X_test, plot_type="bar", color=cmap,
+            #                   feature_names=self.adata.var_names,
+            #                   max_display=len(self.adata.var.index),
+            #                   class_names=list(range(len(self.adata.obs["pheno_leiden"].unique()))), show=False)
 
             # Set facecolor to white, remove grid, and save as PDF
             plt.gcf().set_facecolor('white')

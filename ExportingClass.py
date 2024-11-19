@@ -82,6 +82,7 @@ class Exporting:
         self.adata.obs.rename(columns={"pheno_leiden": "Phenograph_cluster"}, inplace=True)
         self._scale_data()
         self._write_h5ad()
+        self._remove_intermediate_files()
 
     def _export_via(self):
         """
@@ -95,6 +96,7 @@ class Exporting:
         # self.adata.obs[cluster_tool_col] = self.adata.obs[cluster_tool_col].astype('category')
         self._scale_data()
         self._write_h5ad()
+        self._remove_intermediate_files()
 
     def _export_flowsom(self):
         """
@@ -113,6 +115,7 @@ class Exporting:
         self.adata.X = self.adata.layers['scaled01']
         self.adata.layers['scaled01'] = scipy.sparse.csr_matrix(self.adata.layers['scaled01'])
         self._write_h5ad()
+        self._remove_intermediate_files()
 
     def _scale_data(self):
         """
