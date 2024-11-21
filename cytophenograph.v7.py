@@ -73,10 +73,10 @@ def parse_arguments():
                       help="Enable explainability analysis (e.g., SHAP). Default: False.")
     parser.add_option('--MN_ratio', action="store", dest="MN_ratio", type=float, default=0.5,
                       help="Set the minimum-maximum ratio (MN_ratio). Default: 0.5. Range: 0.1-2.0.")
-    parser.add_option('--FP_ratio', action="store", dest="FP_ratio", type=float, default=2.0,
+    parser.add_option('--FP_ratio', action="store", dest="FP_ratio", type=float, default=1.5,
                       help="Set the false positive ratio (FP_ratio). Default: 2.0. Range: 1.0-5.0.")
-    parser.add_option('-s', action="store", dest="n_neighbors", default=1.0, type=float,
-                      help='n_neighbors parameter for UMAP generation. Range: 5-100')
+    parser.add_option('-s', dest="spread", default=1.0, type=float,
+                      help='spread parameter for UMAP generation')
     parser.add_option('-d', action="store", dest="mindist", default=0.5, type=float,
                       help='min_dist parameter for UMAP generation. Range: 0.1-1.0.')
 
@@ -108,8 +108,7 @@ def main():
             outlier_threshold=3.0,
             scaling=options.arcsin,
             arcsin_cofactor=options.arcsin_cofactor,
-            group_features=options.group_features
-        )
+            group_features=options.group_features)
 
         # Data preparation steps
         DictInfo["Infofile"] = data_importer.read_info_file()
@@ -147,13 +146,14 @@ def main():
             dimensionality_reduction=options.dimensionality_reduction,
             MN_ratio=options.MN_ratio,
             FP_ratio=options.FP_ratio,
-            n_neighbors = options.n_neighbors,
-            mindist=options.mindist
+            mindist = options.mindist,
+            spread=options.spread
         )
+
+        DictInfo["clustered_adata"] = clustering.runclustering()
 
         # Perform clustering and further analysis if not UMAP-only
         if options.runtime != 'UMAP':
-            DictInfo["clustered_adata"] = clustering.runclustering()
             DictInfo["clustered_adata_subsetted"] = clustering.subset_adata_by_cluster()
 
             # Run explainability analysis if enabled
@@ -170,156 +170,56 @@ def main():
                 listfeature=DictInfo["featuresplotted"],
                 runtime=options.runtime
             )
-            grouping.groupbycluster()
-            grouping.groupbysample()
-            # grouping.generate_balloon_plot()
+            grouping.rungrouping()
 
-            visualization = Visualization(
+        visualization = Visualization(
+            adata=DictInfo["clustered_adata"],
+            output_folder=options.output_folder,
+            tool=options.clustering,
+            runtime=options.runtime,
+            analysis_name=options.analysis_name,
+            feattoplot=DictInfo["featuresplotted"],
+            dimensionality_reduction=options.dimensionality_reduction
+        )
+        visualization.runvisualization()
+
+
+        # Perform trajectory analysis if specified
+        if (options.trajectory_analysis) & (options.runtime == 'Full'):
+            logger.info("Performing trajectory analysis...")
+            trajectory = StreamTrajectory(
                 adata=DictInfo["clustered_adata"],
                 output_folder=options.output_folder,
-                tool=options.clustering,
+                tool='Phenograph',
                 runtime=options.runtime,
                 analysis_name=options.analysis_name,
-                feattoplot=DictInfo["featuresplotted"],
-                dimensionality_reduction=options.dimensionality_reduction
+                feattoplot=DictInfo["featuresplotted"]
             )
-            visualization.generation_concatenate()
-            if options.dimensionality_reduction == "UMAP":
-                visualization.plot_umap()
-            else:
-                visualization.plot_pacmap()
-            visualization.plot_frequency_combined()
-            visualization.plot_cell_clusters()
-            if options.runtime == 'Full':
-                visualization.plot_cell_obs()
-                visualization.matrixplot()
-            visualization.plot_pca()
-            if options.dimensionality_reduction == "PACMAP":
-                visualization.remove_string_from_pdf_names()
-
-            # Perform trajectory analysis if specified
-            if (options.trajectory_analysis) & (options.runtime == 'Full'):
-                logger.info("Performing trajectory analysis...")
-                trajectory = StreamTrajectory(
-                    adata=DictInfo["clustered_adata"],
-                    output_folder=options.output_folder,
-                    tool='Phenograph',
-                    runtime=options.runtime,
-                    analysis_name=options.analysis_name,
-                    feattoplot=DictInfo["featuresplotted"]
-                )
-                trajectory.subset_adata_by_cluster()
-                trajectory.seed_elastic_principal_graph()
-                trajectory.elastic_principal_graph()
-                trajectory.plot_stream_sc_all()
-                trajectory.plot_flat_tree_all()
-                trajectory.plot_stream_all()
-                trajectory.clean_uns()
+            trajectory.subset_adata_by_cluster()
+            trajectory.seed_elastic_principal_graph()
+            trajectory.elastic_principal_graph()
+            trajectory.plot_stream_sc_all()
+            trajectory.plot_flat_tree_all()
+            trajectory.plot_stream_all()
+            trajectory.clean_uns()
 
             # Export results
-            exporting = Exporting(
-                adata=DictInfo["clustered_adata"],
-                output_folder=options.output_folder,
-                analysis_name=options.analysis_name,
-                runtime=options.runtime,
-                tool=options.clustering,
-                k_coef=options.kmeancoef,
-                knn=options.knn
-            )
-            exporting.exporting()
-
-        elif options.runtime == 'UMAP':
-            logger.info("Running UMAP specific operations...")
-            # Initialize the DataImporter with the parsed arguments
-            data_importer = DataImporter(
-                input_folder=options.input_folder,
-                info_file=options.pheno,
-                marker_list=options.markerlist,
-                filetype=options.fileformat,
-                cellnumber=options.cellnumber,
-                downsampling=options.downsampling,
-                remove_outliers=options.remove_outliers,
-                outlier_threshold=3.0,
-                scaling=options.arcsin,
-                arcsin_cofactor=options.arcsin_cofactor,
-                group_features=options.group_features
-            )
-
-            # Data preparation steps
-            DictInfo["Infofile"] = data_importer.read_info_file()
-            DictInfo["List_csv_files"] = data_importer.import_all_event()
-            DictInfo["adata_conc"] = data_importer.concatenate_dataframe(DictInfo["Infofile"],
-                                                                         DictInfo["List_csv_files"])
-            DictInfo["pathmarkerfile"], DictInfo["basenamemarkerfilepath"] = data_importer.loadmarkers()
-            DictInfo["markertoexclude"] = data_importer.checkmarkers()
-            DictInfo["markertoinclude"] = data_importer.splitmarker()
-
-            # Generate feature combinations if enabled
-            if options.enable_group_features_combination:
-                DictInfo["featuresplotted"] = data_importer.generate_combination_obs()
-            else:
-                DictInfo["featuresplotted"] = ['Cell_type', 'EXP', 'ID', 'Time_point',
-                                               'Condition']  # Default behavior if combinations are disabled
-            clustering = Clustering(
-                adata=DictInfo["adata_conc"],
-                output_folder=options.output_folder,
-                method=options.clustering,
-                k_coef=options.kmeancoef,
-                knn=options.knn,
-                resolution=options.resolution,
-                maxclus=options.maxclus,
-                thread=options.thread,
-                runtime=options.runtime,
-                batchcov=options.batchcov,
-                batch=options.batch_bool,
-                root_user=[1],
-                fnull=open(os.devnull, 'w'),
-                path_cycombine=os.path.dirname(os.path.realpath(__file__)) + '/cycombine.Rscript',
-                markertoinclude=DictInfo["markertoinclude"],
-                marker_array=DictInfo["markertoexclude"],
-                dimensionality_reduction=options.dimensionality_reduction,
-                MN_ratio=options.MN_ratio,
-                FP_ratio=options.FP_ratio,
-                n_neighbors=options.n_neighbors,
-                mindist=options.mindist
-            )
-            DictInfo["clustered_adata"] = clustering.runclustering()
-            visualization = Visualization(
-                adata=DictInfo["clustered_adata"],
-                output_folder=options.output_folder,
-                tool=options.clustering,
-                runtime=options.runtime,
-                analysis_name=options.analysis_name,
-                feattoplot=DictInfo["featuresplotted"],
-                dimensionality_reduction=options.dimensionality_reduction
-            )
-            visualization.generation_concatenate()
-            if options.dimensionality_reduction == "UMAP":
-                visualization.plot_umap()
-            else:
-                visualization.plot_pacmap()
-            visualization.plot_pca()
-            if options.dimensionality_reduction == "PACMAP":
-                visualization.remove_string_from_pdf_names()
-
-            # Export results
-            exporting = Exporting(
-                adata=DictInfo["clustered_adata"],
-                output_folder=options.output_folder,
-                analysis_name=options.analysis_name,
-                runtime=options.runtime,
-                tool=options.clustering,
-                k_coef=options.kmeancoef,
-                knn=options.knn
-            )
-            exporting.exporting()
+        exporting = Exporting(
+            adata=DictInfo["clustered_adata"],
+            output_folder=options.output_folder,
+            analysis_name=options.analysis_name,
+            runtime=options.runtime,
+            tool=options.clustering,
+            k_coef=options.kmeancoef,
+            knn=options.knn
+        )
+        exporting.exporting()
 
     except Exception as e:
         print(traceback.format_exc())
         # Capture and log any exceptions that occur during execution
         logger.error(f"Execution Error: {str(e)}")
         sys.exit(1)  # Exit the program with an error code
-
 
 if __name__ == '__main__':
     main()

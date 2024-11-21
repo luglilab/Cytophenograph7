@@ -29,6 +29,25 @@ class Grouping:
         self.listfeature = listfeature
         warnings.filterwarnings("ignore")
 
+    def rungrouping(self):
+        """
+        Executes the grouping by cluster and grouping by sample methods sequentially.
+
+        This function serves as a wrapper to perform both groupbycluster and groupbysample
+        methods in a single call. It ensures that data is grouped and exported based on
+        clusters and samples, using the specifications defined in the respective methods.
+        """
+        self.log.info("Starting grouping process...")
+
+        # Perform grouping by cluster
+        if self.runtime in ['Full', 'Clustering']:
+            self.log.info("Grouping data by cluster...")
+            self.groupbycluster()
+
+        # Perform grouping by sample
+        self.log.info("Grouping data by sample...")
+        self.groupbysample()
+
     def createdir(self, path):
         if not os.path.exists(path):
             os.makedirs(path)

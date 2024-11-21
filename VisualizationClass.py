@@ -41,6 +41,31 @@ class Visualization:
         sc.settings.set_figure_params(dpi = 300, facecolor = 'white', dpi_save = 330,
                                       figsize = (10, 10))
 
+    def runvisualization(self):
+        """
+        Run the visualization pipeline based on the runtime and dimensionality reduction options.
+        """
+        self.log.info("PART 3: Visual-output geneation")
+        # Step 1: Generate and concatenate data for visualization
+        self.generation_concatenate()
+        # Step 2: Dimensionality reduction visualizations
+        if self.runtime in ['Full', 'UMAP']:
+            if self.dimensionality_reduction == "UMAP":
+                self.plot_umap()
+            else:
+                self.plot_pacmap()
+        # Step 3: Clustering visualizations
+        if self.runtime in ['Full', 'Clustering']:
+            self.plot_frequency_combined()
+            self.matrixplot()
+        # Step 4: General visualizations
+        self.plot_cell_clusters()
+        self.plot_cell_obs()
+        self.plot_pca()
+        if self.runtime in ['Full', 'UMAP']:
+            if self.dimensionality_reduction == "PACMAP":
+                self.remove_string_from_pdf_names()
+
     def generation_concatenate(self):
         """
         Function to concatenate the results of the clustering and the original adata object.
@@ -95,7 +120,6 @@ class Visualization:
 
         # Common setup for all UMAP modes
         self.setup_umap_directories()
-        #self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
         self.dotsize = 30
 
         # Plot features and feature groups for both 'Full' and 'UMAP' runtimes
@@ -105,6 +129,7 @@ class Visualization:
 
         # Additional plotting for 'Full' runtime
         if self.runtime == 'Full':
+            self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
             self.plot_umap_cluster()
 
     def setup_umap_directories(self):
@@ -120,6 +145,7 @@ class Visualization:
 
     def plot_umap_cluster(self):
         """Plots and saves UMAPs with clustering information."""
+        sc.settings.figdir = self.UMAP_subfolder
         sc.pl.umap(self.adata, color="pheno_leiden", title="UMAP Plot", palette=self.palette,
                    legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,
                    save=f"{self.tool}_cluster_{self.dimensionality_reduction.lower()}.pdf")
@@ -130,8 +156,9 @@ class Visualization:
 
     def plot_features(self):
         """Plots UMAPs for each feature in feattoplot (except 'cluster')."""
+        sc.settings.figdir = self.UMAP_subfolder
         for feature in self.feattoplot:
-            if feature == "cluster" or len(self.adata.obs[feature].unique()) <= 1:
+            if (feature == "cluster") or (feature == "Sample") or len(self.adata.obs[feature].unique()) <= 1:
                 continue
             sc.pl.umap(self.adata, color=feature, title="UMAP Plot", legend_fontoutline=2,
                        show=False, frameon=False, s=self.dotsize,na_in_legend=False,
@@ -140,7 +167,7 @@ class Visualization:
     def plot_feature_groups(self):
         """Plots grouped UMAPs for each feature in feattoplot, highlighting unique categories."""
         for feature in self.feattoplot:
-            if feature == "cluster" or len(self.adata.obs[feature].unique()) <= 1:
+            if (feature == "cluster") or (feature == "Sample") or len(self.adata.obs[feature].unique()) <= 1:
                 continue
             for group in self.adata.obs[feature].unique():
                 sc.pl.umap(self.adata, color=feature, groups=[group], title="UMAP Plot",
@@ -337,30 +364,31 @@ class Visualization:
         Plot UMAP projections with cell-type information overlayed.
         Returns: UMAP plots saved in the specified format.
         """
-        if self.dimensionality_reduction.lower() == "umap":
-            self.subfolder3 = "/".join([self.UMAP_folder, "UMAP_cluster_and_features_combined"])
-        elif self.dimensionality_reduction.lower() == "pacmap":
-            self.subfolder3 = "/".join([self.PACMAP_folder, "PACMAP_cluster_and_features_combined"])
+        if self.runtime == "Full":
+            if self.dimensionality_reduction.lower() == "umap":
+                self.subfolder3 = "/".join([self.UMAP_folder, "UMAP_cluster_and_features_combined"])
+            elif self.dimensionality_reduction.lower() == "pacmap":
+                self.subfolder3 = "/".join([self.PACMAP_folder, "PACMAP_cluster_and_features_combined"])
 
-        self.createdir(self.subfolder3)
-        sc.settings.figdir = self.subfolder3
-        if self.runtime != 'Clustering':
-            for _ in self.feattoplot:
-                if _ == "cluster":
-                    continue
-                if len(self.adata.obs[_].unique()) > 1:
-                    sc.pl.umap(self.adata_downsampled,palette=self.palette,
-                               color=['Clustering', _],
-                               show=False,
-                               layer="scaled01",
-                               legend_fontoutline=1, frameon=False,
-                               na_in_legend=False, s=self.dotsize, cmap='turbo',
-                               save=".".join(["".join([str(self.tool), _ + "_ALL"]), "pdf"])
-                               )
-                else:
-                    continue
-        else:
-            pass
+            self.createdir(self.subfolder3)
+            sc.settings.figdir = self.subfolder3
+            if self.runtime != 'Clustering':
+                for _ in self.feattoplot:
+                    if _ in ["cluster","Sample"]:
+                        continue
+                    if len(self.adata.obs[_].unique()) > 1:
+                        sc.pl.umap(self.adata_downsampled,palette=self.palette,
+                                   color=['Clustering', _],
+                                   show=False,
+                                   layer="scaled01",
+                                   legend_fontoutline=1, frameon=False,
+                                   na_in_legend=False, s=self.dotsize, cmap='turbo',
+                                   save=".".join(["".join([str(self.tool), _ + "_ALL"]), "pdf"])
+                                   )
+                    else:
+                        continue
+            else:
+                pass
 
     def matrixplot(self):
         """
@@ -432,22 +460,14 @@ class Visualization:
         """
         if self.runtime not in ['Full', 'UMAP']:
             return  # Exit if runtime does not require UMAP generation
-
-
         self.setup_pacmap_directories()
-       #self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
         self.dotsize = 30
-
-        # Generate PACMAP embedding
-        self.run_pacmap()
-
-        # Plot PACMAP with clustering and features
-
         self.plot_features_pacmap()
         self.plot_feature_groups_pacmap()
 
         # Additional plotting for 'Full' runtime
         if self.runtime == 'Full':
+            self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
             self.plot_pacmap_cluster()
             # Scale and plot expression PACMAPs
             self.scale_data_and_plot_expression_pacmap()
@@ -463,13 +483,9 @@ class Visualization:
 
         sc.settings.figdir = self.PACMAP_subfolder
 
-    def run_pacmap(self):
-        """Runs PACMAP on the data and stores the embedding in `adata.obsm`."""
-        pacmap_model = pacmap.PaCMAP(n_components=2, n_neighbors=10, MN_ratio=0.5, FP_ratio=2.0)
-        self.adata.obsm['X_pacmap'] = pacmap_model.fit_transform(self.adata.X)
-
     def plot_pacmap_cluster(self):
         """Plots and saves PACMAP embeddings with clustering information."""
+        sc.settings.figdir = self.PACMAP_subfolder
         sc.pl.umap(self.adata, color="pheno_leiden", title="PACMAP Plot", palette=self.palette,
                    legend_fontoutline=2, show=False, frameon=False, s=self.dotsize,na_in_legend=False,
                    save=f"{self.dimensionality_reduction.lower()}_cluster_{self.tool}.pdf")
@@ -616,5 +632,4 @@ class Visualization:
 
                         # Rename the file
                         os.rename(old_file_path, new_file_path)
-
 

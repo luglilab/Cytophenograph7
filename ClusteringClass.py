@@ -30,7 +30,7 @@ class Clustering:
     def __init__(self, adata, output_folder, method, k_coef, knn, resolution, maxclus, thread, runtime, batchcov, batch,
                  root_user, fnull, path_cycombine,
                  markertoinclude, marker_array, dimensionality_reduction="UMAP",
-                 MN_ratio=0.5, FP_ratio=2.0,n_neighbors=10,mindist=0.5):
+                 MN_ratio=0.5, FP_ratio=2.0,spread=1.0,mindist=0.5):
         """
         Initialize the Clustering class with the given parameters.
 
@@ -69,7 +69,7 @@ class Clustering:
         self.log = LoggerSetup.setup_logging()
         self.MN_ratio = MN_ratio
         self.FP_ratio = FP_ratio
-        self.n_neighbors = n_neighbors
+        self.spread = spread
         self.mindist = mindist
 
     sc.settings.verbosity = 0
@@ -96,7 +96,7 @@ class Clustering:
             self._batch_correction()
 
         # Standardize the dataset
-        self.log.info("Standardizing data...")
+
         self.adata.X = StandardScaler().fit_transform(self.adata.X)
 
         # Perform dimensionality reduction if required
@@ -132,15 +132,37 @@ class Clustering:
         """Runs the specified dimensionality reduction method on the data."""
         if self.dimensionality_reduction.lower() == "umap":
             self.log.info("Running UMAP dimensionality reduction.")
-            self.adata.obsm['X_umap'] = umap.UMAP().fit_transform(self.adata.X,
-                                                                  min_dist = self.mindist,
-                                                                  n_neighbors = self.n_neighbors,
-                                                                  metric='euclidean')
+            self.adata.obsm['X_umap'] = umap.UMAP(n_neighbors=15,                # Increased to capture broader local structures in dense data.
+                                                    metric='euclidean',            # Default; consider 'cosine' or 'correlation' for high-dimensional spaces.
+                                                    min_dist=self.mindist,                  # Moderately spaced clusters to preserve global structure.
+                                                    spread=self.spread,                    # Balance the scale of embedding; keep default unless specific tuning is needed.
+                                                    learning_rate=1.0,             # Default is often effective for flow cytometry data.
+                                                    init='spectral',               # Spectral initialization helps maintain global relationships.
+                                                    n_epochs=400,                  # Sufficient epochs to ensure convergence.
+                                                    low_memory=True,               # Useful for high-dimensional, large datasets.
+                                                    n_jobs=self.thread,                     # Utilize all available cores for efficiency.
+                                                    set_op_mix_ratio=0.8,          # Adjusts the tradeoff between local and global connectivity.
+                                                    repulsion_strength=1.2,        # Increased to emphasize separation between clusters.
+                                                    negative_sample_rate=10,       # Higher rate to improve separation in dense datasets.
+                                                    target_metric='categorical',   # Helps preserve category relationships if labels are available.
+                                                    target_weight=0.7,             # Emphasizes supervised relationships in embedding if labels are used.
+                                                    densmap=True,                  # Enable density preservation to improve cluster distinction.
+                                                    dens_lambda=1.0,               # Reduces sensitivity to density variations, balancing global/local patterns.
+                                                    verbose=False).fit_transform(self.adata.X)
         elif self.dimensionality_reduction.lower() == "pacmap":
             self.log.info("Running PaCMAP dimensionality reduction.")
-            pacmap_reducer = pacmap.PaCMAP(n_components=2, random_state=42,
-                                           MN_ratio=self.MN_ratio,
-                                           FP_ratio=self.FP_ratio)
+            pacmap_reducer = pacmap.PaCMAP(n_components=2,              # Standard for visualization; adjust if embedding into higher dimensions.
+                                           n_neighbors=15,              # Larger neighborhood to capture broader relationships in dense data.
+                                           MN_ratio=self.MN_ratio,                # Higher emphasis on preserving medium-neighbor distances.
+                                           FP_ratio=self.FP_ratio,                # Moderate focus on false-positive correction to balance global structure.
+                                           distance='euclidean',        # Default for flow cytometry; consider 'cosine' or 'correlation' for alternatives.
+                                           lr=0.5,                      # Lower learning rate for smoother convergence in noisy data.
+                                           num_iters=1000,              # Increased iterations to ensure convergence in high-dimensional data.
+                                           verbose=False,                # Enable logging to monitor progress.
+                                           apply_pca=True,              # Enable PCA preprocessing to reduce noise and computational overhead.
+                                           intermediate=False,          # Turn off intermediate embeddings unless detailed inspection is needed.
+                                           random_state=42,             # Ensure reproducibility.
+                                           save_tree=False)              # Disable tree saving unless needed for debugging or reuse.
             self.adata.obsm['X_umap'] = pacmap_reducer.fit_transform(self.adata.X)
         else:
             raise ValueError(f"Unsupported dimensionality reduction method: {self.dimensionality_reduction}")
