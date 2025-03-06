@@ -153,6 +153,10 @@ class Visualization:
         sc.pl.umap(self.adata, color="pheno_leiden", title="UMAP Plot", palette=self.palette,
                    legend_loc='on data', legend_fontoutline=4, show=False, frameon=False,
                    s=self.dotsize, save=f"{self.tool}_cluster_legend_on_data_{self.dimensionality_reduction.lower()}.pdf")
+        # Save in SVG format
+        sc.pl.umap(self.adata, color="pheno_leiden", legend_fontoutline=4, show=False, add_outline=False,
+                   frameon=False, legend_loc='on data', title="UMAP Plot", palette=self.palette,
+                   s=50, save=f"{self.tool}_cluster_legend_on_data.svg")
 
     def plot_features(self):
         """Plots UMAPs for each feature in feattoplot (except 'cluster')."""
@@ -252,6 +256,8 @@ class Visualization:
 
             # Save unnormalized frequency plot
             fig.savefig(f"{cluster_folder}/Cluster_Frequency_Unnormalized_BarPlot.pdf", dpi=self.dpi,
+                        bbox_inches='tight')
+            fig.savefig(f"{cluster_folder}/Cluster_Frequency_Unnormalized_BarPlot.svg", dpi=self.dpi,
                         bbox_inches='tight')
 
             # Now, create bar plots with dendrograms for each variable in `feattoplot`
@@ -400,9 +406,6 @@ class Visualization:
         # Plot matrixplot for pheno_leiden and additional features
         self.plot_matrixplot_feature("pheno_leiden", "matrixplot_mean_z_score")
 
-        #for feature in self.feattoplot:
-        #    if feature != "cluster" and len(self.adata.obs[feature].unique()) > 1:
-        #        self.plot_matrixplot_feature(feature, f"matrixplot_{feature}")
 
     def setup_matrixplot_directory(self):
         """Sets up directory for saving matrixplot files."""
@@ -418,14 +421,14 @@ class Visualization:
             list(self.adata.var_names), feature,
             dendrogram=True, vmin=-2, vmax=2, cmap='RdBu_r', layer="raw_value",
             show=False, swap_axes=False, use_raw=False, log=False,
-            save=f"{file_prefix}_z_score.pdf"
+            save=f"{file_prefix}.pdf"
         )
         sc.pl.matrixplot(
             sc.pp.scale(self.adata, max_value=6, copy=True, layer="raw_value"),
             list(self.adata.var_names), feature,
             dendrogram=True, vmin=-1, vmax=1, cmap='RdBu_r', layer="raw_value",
             show=False, swap_axes=False, use_raw=False, log=False,
-            save=f"{file_prefix}_z_score.svg"
+            save=f"{file_prefix}.svg"
         )
 
         # Column scaled expression matrixplot

@@ -78,29 +78,32 @@ class DataImporter:
         return all_files
 
     def concatenate_dataframe(self, info_file, csv_list):
-        """
-        Concatenate dataframes from the list of CSV/FCS files and return an AnnData object.
-
-        :param info_file: DataFrame containing the info file data.
-        :param csv_list: List of CSV/FCS file paths.
-        :return: Concatenated AnnData object and markers order.
-        """
         self.log.info("PART 1")
         self.log.info("Files concatenation")
-        pandas_df_list = []  # List to hold individual DataFrames
+        pandas_df_list = []
 
-        # Iterate through the list of CSV/FCS files
         for file_path in csv_list:
             if self.filetype == "CSV":
                 pandas_df_list.append(self.create_df(file_path))
             else:
                 pandas_df_list.append(self.read_fcs(file_path))
 
-        # Ensure all DataFrames have the same set of columns
         if all([len(pandas_df_list[0].columns.intersection(df.columns)) == pandas_df_list[0].shape[1]
                 for df in pandas_df_list]):
             try:
                 for df in pandas_df_list:
+                    if df.isnull().values.any():
+                        self.log.error("Error: DataFrame contains NaN values.")
+                        sys.exit(1)
+
+                    if df.columns.duplicated().any():
+                        self.log.error("Error: DataFrame contains duplicate column headers.")
+                        sys.exit(1)
+
+                    if not np.issubdtype(df.to_numpy().dtype, np.number):
+                        self.log.error("Error: DataFrame contains non-numeric values.")
+                        sys.exit(1)
+
                     sample_name = df.index[0].rsplit('_', 1)[0]
 
                     if sample_name in info_file["Sample"].tolist():
@@ -126,7 +129,6 @@ class DataImporter:
                 self.adata.layers['raw_value'] = self.adata.X
                 self.adata.var_names = [name.split(":: ")[-1] for name in self.adata.var_names]
 
-                # Apply arcsinh scaling if the scaling flag is set
                 if self.scaling:
                     self.apply_scaling()
 
@@ -138,13 +140,11 @@ class DataImporter:
                 "Error. Columns mismatch between data files. Please check the Info File Header or Data Files Header.")
             sys.exit(1)
 
-        # Perform outlier removal if the flag is set to True
         if self.remove_outliers:
             self.log.info("Part 1")
             self.log.info("Outlier removal is enabled. Performing outlier detection and removal.")
             self.adata = self.remove_outliers_method(self.adata, threshold=self.outlier_threshold)
 
-        # Update cleaning statistics after outlier removal
         self.cleaning.update({"After Outlier Removal": self.adata.shape[0]})
 
         if self.downsampling == "Fixed" and self.cellnumber < self.adata.shape[0]:
