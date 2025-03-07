@@ -28,8 +28,6 @@ class Visualization:
         self.adata = adata
         self.output_folder = output_folder
         self.tool = tool
-        #self.palette28 = palette28
-        #self.palette102 = palette102
         self.dpi = 300
         self.runtime = runtime
         self.analysis_name = analysis_name

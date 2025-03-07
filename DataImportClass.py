@@ -20,8 +20,8 @@ class DataImporter:
     """
 
     def __init__(self, input_folder, info_file, marker_list, filetype, cellnumber, downsampling, remove_outliers=False,
-                 outlier_threshold=3.0,scaling=False,
-                 arcsin_cofactor=5,group_features=[]):
+                 outlier_threshold=3.0, scaling=False,
+                 arcsin_cofactor=5, group_features=[]):
         """
         Initialize the DataImporter class with the given parameters.
 
@@ -301,11 +301,3 @@ class DataImporter:
                 print("Generated combination:", new_col_name)
 
         return col_list
-
-
-
-
-
-
-
-
