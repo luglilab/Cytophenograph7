@@ -182,7 +182,7 @@ def main():
             dimensionality_reduction=options.dimensionality_reduction
         )
         visualization.runvisualization()
-
+        visualization.save_all_density_plot()
 
         # Perform trajectory analysis if specified
         if (options.trajectory_analysis) & (options.runtime == 'Full'):

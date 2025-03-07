@@ -10,6 +10,8 @@ from LogClass import LoggerSetup
 import warnings
 import pacmap
 from seaborn import color_palette
+from matplotlib.backends.backend_pdf import PdfPages
+import math
 warnings.filterwarnings("ignore")
 from sklearn.decomposition import PCA
 
@@ -634,3 +636,54 @@ class Visualization:
                         # Rename the file
                         os.rename(old_file_path, new_file_path)
 
+    def save_all_density_plot(self):
+        density_plot_folder = os.path.join(self.output_folder, "Density_plot")
+        self.createdir(density_plot_folder)
+        sc.settings.figdir = density_plot_folder
+        for feature in self.feattoplot:
+            if feature == "cluster" or len(self.adata.obs[feature].unique()) <= 1 or feature == "Sample":
+                continue
+            df = pd.DataFrame(self.adata.X, columns=self.adata.var_names)
+            # Ensure obs_col exists in adata.obs
+            df[feature] = self.adata.obs[feature].astype(str).values
+            num_vars = len(self.adata.var_names)
+            cols = 5  # Number of columns in the grid
+            rows = math.ceil((num_vars + 1) / cols)  # +1 for the legend subplot
+            # Create a figure with subplots
+            fig, axes = plt.subplots(nrows=rows, ncols=cols, figsize=(cols * 3, rows * 3),
+                                     constrained_layout=True)
+            axes = axes.flatten()
+            # Get unique colors for consistent hue assignment
+            color_palette = sns.color_palette(n_colors=len(df[feature].unique()))
+
+            # Store all density plots
+            for i, var in enumerate(self.adata.var_names):
+                sns.kdeplot(data=df, x=var, hue=feature,
+                            palette=color_palette, common_norm=False,
+                            fill=True,
+                            alpha=0.3,
+                            ax=axes[i])
+                axes[i].set_title(var, fontsize=10)
+                axes[i].set_xlabel("")
+                axes[i].set_ylabel("")
+                axes[i].legend_.remove()
+                axes[i].grid(False)
+                axes[i].tick_params(axis='both', which='major', labelsize=7)
+                axes[i].tick_params(axis='both', which='minor', labelsize=5)
+
+            # Create the last subplot for the legend only
+            legend_ax = axes[num_vars]  # Next available subplot
+            legend_ax.axis("off")  # Hide axes
+            # Hide any remaining empty subplots
+            for i in range(len(axes)):
+                if i > num_vars:
+                    axes[i].axis("off")
+
+            fig.legend(list(self.adata.obs[feature].astype(str).unique()),
+                       loc="upper center", bbox_to_anchor=(0.5, -0.02),
+                       ncols=5)
+            # Save to a single-page PDF
+            with PdfPages(os.path.join(density_plot_folder,
+                                       f"DensityPlot_{feature}.pdf")) as pdf:
+                pdf.savefig(fig, bbox_inches="tight")
+                plt.close()
