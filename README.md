@@ -133,8 +133,7 @@ python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Examp
 
 python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c VIA --dimensionality_reduction PaCMAP --remove_outliers True  -y 10 -b -e Condition 
 # Run Flowsom
-python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph/output_test/ -y 
-12 -m $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c FlowSOM
+python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph/output_test/ -y 12 -m $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c FlowSOM
 
 
 ```
