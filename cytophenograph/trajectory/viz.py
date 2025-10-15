@@ -4,12 +4,10 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon
-import seaborn as sns
 import networkx as nx
 from pandas.api.types import is_string_dtype, is_numeric_dtype
-from seaborn import color_palette
 from .base import TrajectoryBase  # for type clarity
-from ..PaletteClass import *   # needs sc_color, cet_g_bw, etc.
+from ..visualization.palettes import build_palette_mapping
 
 
 class TrajectoryViz(TrajectoryBase):
@@ -158,9 +156,8 @@ class TrajectoryViz(TrajectoryBase):
         for ann in color:
             fig, ax = plt.subplots(figsize=fig_size)
             if is_string_dtype(dict_ann[ann]):
-                unique_vals = legend_order[ann]; n = len(unique_vals)
-                dict_palette = color_palette("husl", n)
-                color_mapping = {str(val): dict_palette[i] for i, val in enumerate(unique_vals)}
+                unique_vals = legend_order[ann]
+                color_mapping = build_palette_mapping(unique_vals)
                 verts = dict_plot['string'][0][ann]; extent = dict_plot['string'][1][ann]
                 xmin, xmax, ymin, ymax = extent['xmin'], extent['xmax'], extent['ymin'], extent['ymax']
                 ymin -= (ymax - ymin) * 0.1; ymax += (ymax - ymin) * 0.1
@@ -238,5 +235,4 @@ class TrajectoryViz(TrajectoryBase):
             ax_i = fig.add_subplot(fig_nrow, fig_ncol, i + 1)
             if is_string_dtype(df_plot[ann]):
                 unique_vals = legend_order[ann]
-                dict_palette = color_palette("husl", len(unique_vals))
-                color_mapping = {str(val): dict_palette[i] for i, val in enumerate(unique_vals)}
+                color_mapping = build_palette_mapping(unique_vals)
