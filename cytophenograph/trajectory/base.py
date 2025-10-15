@@ -15,7 +15,7 @@ from scipy import interpolate
 from scipy.signal import savgol_filter
 from statsmodels.nonparametric.smoothers_lowess import lowess
 import elpigraph
-from seaborn import color_palette
+from ..visualization.palettes import get_branch_palette, get_nominal_palette
 from ..LogClass import LoggerSetup
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)
@@ -33,7 +33,7 @@ class TrajectoryBase:
         self.runtime = runtime
         self.analysis_name = analysis_name
         self.figsize = (7, 7)
-        self.palette = color_palette("husl", len(self.adata.obs["pheno_leiden"].unique()))
+        self.palette = get_nominal_palette(len(self.adata.obs["pheno_leiden"].unique()))
         self.feattoplot = feattoplot
         self.Trajectory_folder = os.path.join(self.output_folder, "Trajectory")
         self.createdir(self.Trajectory_folder)
@@ -174,16 +174,16 @@ class TrajectoryBase:
 
     def add_branch_info(self, epg, dict_branches):
         dict_nodes_pos = nx.get_node_attributes(epg, 'pos')
-        sns_palette = color_palette("hls", len(dict_branches)).as_hex()
+        branch_palette = get_branch_palette(len(dict_branches))
         for i, (br_key, br_value) in enumerate(dict_branches.items()):
             nodes = br_value['nodes']
             dict_branches[br_key]['id'] = (nodes[0], nodes[-1])
             try:
                 br_nodes_pos = np.array([dict_nodes_pos[n] for n in nodes])
                 dict_branches[br_key]['len'] = np.sqrt(((br_nodes_pos[:-1, :] - br_nodes_pos[1:, :]) ** 2).sum(axis=1)).sum()
-                dict_branches[br_key]['color'] = sns_palette[i]
+                dict_branches[br_key]['color'] = branch_palette[i % len(branch_palette)]
             except KeyError:
-                dict_branches[br_key]['color'] = sns_palette[i]
+                dict_branches[br_key]['color'] = branch_palette[i % len(branch_palette)]
                 dict_branches[br_key]['len'] = 0
         return dict_branches
 
