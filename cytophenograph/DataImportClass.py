@@ -9,9 +9,12 @@ import numpy as np
 from scipy.stats import zscore
 import warnings
 from fcsy import DataFrame
-from LogClass import LoggerSetup
+from .LogClass import LoggerSetup   # ← make it relative (dot)
 import scprep
-warnings.filterwarnings("ignore")
+warnings.simplefilter("ignore", category=UserWarning)
+warnings.simplefilter("ignore", category=FutureWarning)
+warnings.simplefilter("ignore", category=DeprecationWarning)
+
 
 
 class DataImporter:
@@ -56,10 +59,12 @@ class DataImporter:
     def read_info_file(self):
         """
         Read the info file and return it as a pandas DataFrame.
+        Missing values (NaN) will be replaced with 0.
 
         :return: DataFrame containing the info file data.
         """
         df_info = pd.read_excel(self.info_file, header=0)
+        df_info = df_info.fillna("0")
         return df_info
 
     def import_all_event(self):
@@ -78,7 +83,14 @@ class DataImporter:
         return all_files
 
     def concatenate_dataframe(self, info_file, csv_list):
-        self.log.info("PART 1")
+        """
+        Concatenate dataframes from the list of CSV/FCS files and return an AnnData object.
+
+        :param info_file: DataFrame containing the info file data.
+        :param csv_list: List of CSV/FCS file paths.
+        :return: Concatenated AnnData object and markers order.
+        """
+        self.log.warning("PART 1")
         self.log.info("Files concatenation")
         pandas_df_list = []
 
@@ -141,7 +153,6 @@ class DataImporter:
             sys.exit(1)
 
         if self.remove_outliers:
-            self.log.info("Part 1")
             self.log.info("Outlier removal is enabled. Performing outlier detection and removal.")
             self.adata = self.remove_outliers_method(self.adata, threshold=self.outlier_threshold)
 
@@ -161,6 +172,7 @@ class DataImporter:
         Apply arcsinh scaling on intensity values in adata and save in self.adata.X.
         """
         self.log.info("Applying arcsinh scaling on intensity values.")
+        self.adata.raw = self.adata
         self.adata.X = scprep.transform.arcsinh(self.adata.X , cofactor=int(self.arcsin_cofactor))
 
     def remove_outliers_method(self, adata, threshold=3.0, method='zscore'):
@@ -241,7 +253,8 @@ class DataImporter:
         return df
 
     def read_fcs(self, path_fcs_file):
-        df = DataFrame.from_fcs(path_fcs_file, channel_type='multi')
+        df = DataFrame.from_fcs(path_fcs_file,
+                                channel_type='multi')
 
         df.columns = df.columns.map(' :: '.join)
         df.columns = df.columns.str.replace('[\",\']', '')
@@ -277,7 +290,7 @@ class DataImporter:
 
         # If no valid base columns remain, return an empty list
         if not valid_base_columns:
-            print("No valid base columns with more than one unique value.")
+            self.log.error("No valid base columns with more than one unique value.")
             return []
 
         # Initialize the list with the validated base columns
@@ -298,6 +311,6 @@ class DataImporter:
                 col_list.append(new_col_name)
 
                 # Debug print for each generated combination
-                print("Generated combination:", new_col_name)
+                self.log.info("Generated combination:", new_col_name)
 
         return col_list

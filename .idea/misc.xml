@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Black">
+    <option name="sdkName" value="Cytophenograph7" />
+  </component>
+  <component name="ProjectRootManager" version="2" project-jdk-name="Cytophenograph7.1" project-jdk-type="Python SDK" />
+  <component name="SshConsoleOptionsProvider">
+    <option name="myEncoding" value="UTF-8" />
+    <option name="myConnectionType" value="NONE" />
+    <option name="myConnectionId" value="" />
+    <option name="myAdditionalData" value="e53f4a2e-5eea-4fb9-b60f-48ff0715eeb2" />
+  </component>
+</project>

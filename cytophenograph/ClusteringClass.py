@@ -13,7 +13,6 @@ from matplotlib.colors import ListedColormap
 from scipy import sparse
 import shap
 import fasttreeshap
-
 # optional / external clustering libs
 import flowsom as fs
 import pyVIA.core as via
@@ -22,7 +21,7 @@ import random
 import matplotlib.pyplot as plt
 random.seed(42)
 np.random.seed(42)
-from LogClass import LoggerSetup
+from .LogClass import LoggerSetup
 
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)

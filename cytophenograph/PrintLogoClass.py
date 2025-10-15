@@ -1,4 +1,5 @@
 import logging
+import sys
 
 class PrintLogo:
     def __init__(self):
@@ -10,7 +11,7 @@ class PrintLogo:
 
         # Ensure that the logging handler is set up only once
         if not self.log.handlers:
-            handler = logging.StreamHandler()
+            handler = logging.StreamHandler(sys.stdout)
             handler.setFormatter(logging.Formatter('%(message)s'))
             self.log.addHandler(handler)
 

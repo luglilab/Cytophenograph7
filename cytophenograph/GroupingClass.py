@@ -1,7 +1,7 @@
 import os
 import pandas as pd
 import fcsy
-from LogClass import LoggerSetup
+from .LogClass import LoggerSetup
 import warnings
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -13,8 +13,9 @@ from matplotlib.cm import ScalarMappable
 from scipy.cluster.hierarchy import linkage, leaves_list, dendrogram
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.gridspec import GridSpec
-
-warnings.filterwarnings("ignore")
+warnings.simplefilter("ignore", category=UserWarning)
+warnings.simplefilter("ignore", category=FutureWarning)
+warnings.simplefilter("ignore", category=DeprecationWarning)
 
 
 class Grouping:

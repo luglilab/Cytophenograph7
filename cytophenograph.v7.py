@@ -1,15 +1,16 @@
 import sys
 import optparse
 import os
-from DataImportClass import DataImporter
-from ClusteringClass import Clustering
-from VisualizationClass import Visualization
-from PrintLogoClass import PrintLogo
-from GroupingClass import Grouping
-from ExportingClass import Exporting
-from LogClass import LoggerSetup  # Correct import from ClassLog
-from StreamClass import StreamTrajectory
+import warnings
+from cytophenograph import (
+    DataImporter, Clustering, Visualization, PrintLogo,
+    Grouping, Exporting, LoggerSetup, StreamTrajectory
+)
+from cytophenograph import *  # if you need palettes
 import traceback
+warnings.simplefilter("ignore", category=UserWarning)
+warnings.simplefilter("ignore", category=FutureWarning)
+warnings.simplefilter("ignore", category=DeprecationWarning)
 
 
 def parse_arguments():
@@ -27,11 +28,16 @@ def parse_arguments():
     parser.add_option('--arcsin_cofactor', action="store", dest="arcsin_cofactor", type=int, default=5,
                       help="Specify the cofactor for arcsinh scaling. Range: 1-150.")
     parser.add_option('-b', action="store_true", dest="batch_bool", default=False,
-                      help='Perform batch correction with cyCombine.')
+                      help='Enable batch correction. Use --batch_method to choose the algorithm.')
+    parser.add_option('--batch_method', type='choice',
+                      choices=['cyCombine', 'harmony'], dest='batch_method', default='cyCombine',
+                      help="Batch correction algorithm. Options: [cyCombine, harmony]. Default: cyCombine.")
     parser.add_option('-c', type='choice', choices=['Phenograph', 'VIA', 'FlowSOM'], dest="clustering",
                       default="Phenograph", help='Tool selecting for clustering. Options: [Phenograph, VIA, FlowSOM].')
-    parser.add_option('-e', type='choice', choices=['Sample', 'Cell_type', 'ID', 'EXP', 'Time_point', 'Condition'],
-                      dest="batchcov", default="Sample", help='Covariate to correct with cyCombine.')
+    parser.add_option('-e', type='choice',
+                      choices=['Sample', 'Cell_type', 'ID', 'EXP', 'Time_point', 'Condition'],
+                      dest="batchcov", default="Sample",
+                      help='Covariate to correct across batches (used by cyCombine and as group key for Harmony).')
     parser.add_option('-f', type='choice', choices=['All', 'Balanced', 'Fixed'], dest="downsampling",
                       default="All", help='Concatenation Method: [All, Balanced, Fixed].')
     parser.add_option('-g', action="store", dest="cellnumber", default=1000, type=int,
@@ -57,7 +63,7 @@ def parse_arguments():
                       help='Exact number of clusters for meta-clustering. Max: 31.')
     parser.add_option('-z', action="store", dest="resolution", default=1.0, type=float,
                       help='Resolution for VIA clustering. Range: 0.2-1.5. Default: 1.0')
-    parser.add_option('--dimensionality_reduction', type='choice', choices=['UMAP', 'PACMAP'],
+    parser.add_option('--dimensionality_reduction', type='choice', choices=['UMAP', 'PaCMAP'],
                       dest="dimensionality_reduction", default="UMAP",
                       help='Dimensionality reduction method: [UMAP, PaCMAP]. Default: UMAP')
     parser.add_option('-T', action="store_true", dest="trajectory_analysis", default=False,
@@ -96,6 +102,8 @@ def main():
     options, args = parse_arguments()
     DictInfo = dict()
     try:
+        import re
+        options.analysis_name = re.sub('[\W]+', '', options.analysis_name.replace(' ', '_'))
         # Initialize the DataImporter with the parsed arguments
         data_importer = DataImporter(
             input_folder=options.input_folder,
@@ -137,7 +145,8 @@ def main():
             thread=options.thread,
             runtime=options.runtime,
             batchcov=options.batchcov,
-            batch=options.batch_bool,
+            batch=options.batch_bool,  # on/off switch
+            batch_method=options.batch_method,
             root_user=[1],
             fnull=open(os.devnull, 'w'),
             path_cycombine=os.path.dirname(os.path.realpath(__file__)) + '/cycombine.Rscript',
@@ -146,7 +155,7 @@ def main():
             dimensionality_reduction=options.dimensionality_reduction,
             MN_ratio=options.MN_ratio,
             FP_ratio=options.FP_ratio,
-            mindist = options.mindist,
+            mindist=options.mindist,
             spread=options.spread
         )
 
@@ -216,9 +225,9 @@ def main():
         exporting.exporting()
 
     except Exception as e:
-        print(traceback.format_exc())
+        traceback.print_exc()
         # Capture and log any exceptions that occur during execution
-        logger.error(f"Execution Error: {str(e)}")
+        logger.error("Execution Error!")
         sys.exit(1)  # Exit the program with an error code
 
 if __name__ == '__main__':

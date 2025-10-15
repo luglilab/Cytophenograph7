@@ -19,9 +19,11 @@ from scipy.signal import savgol_filter
 from sklearn.metrics.pairwise import pairwise_distances_argmin_min
 import math
 from matplotlib.patches import Polygon
-
-warnings.filterwarnings("ignore")
+warnings.simplefilter("ignore", category=UserWarning)
+warnings.simplefilter("ignore", category=FutureWarning)
+warnings.simplefilter("ignore", category=DeprecationWarning)
 from seaborn import color_palette
+from .LogClass import LoggerSetup
 
 
 # === StreamTrajectory Class ===

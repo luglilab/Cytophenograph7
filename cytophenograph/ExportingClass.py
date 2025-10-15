@@ -3,8 +3,10 @@ import scipy.sparse
 from sklearn.preprocessing import MinMaxScaler
 import scanpy as sc
 import warnings
-from LogClass import LoggerSetup
-warnings.filterwarnings("ignore")
+from .LogClass import LoggerSetup
+warnings.simplefilter("ignore", category=UserWarning)
+warnings.simplefilter("ignore", category=FutureWarning)
+warnings.simplefilter("ignore", category=DeprecationWarning)
 
 class Exporting:
     def __init__(self, adata, output_folder, analysis_name, runtime, tool, k_coef=None, knn=None):
@@ -40,7 +42,7 @@ class Exporting:
         Export data to an .h5ad file.
         """
         if self.log:
-            self.log.info("PART 4")
+            self.log.warning("PART 4")
             self.log.info("Output Generation")
 
         # Attempt to remove 'remove_from_FM' column if it exists
@@ -57,7 +59,7 @@ class Exporting:
         self._cleanup_files()
 
         if self.log:
-            self.log.info("PART 5")
+            self.log.warning("PART 5")
             self.log.info("End")
 
     def _handle_non_umap_runtime(self):
@@ -130,14 +132,11 @@ class Exporting:
         Write adata to an .h5ad file.
         """
         if self.tool == "FlowSOM":
-            try:
-                del self.adata.obs['distance_to_bmu']
-                del self.adata.obs['metaclustering']
-                del self.adata.var
-            except FileNotFoundError:
-                pass
-        output_path = "/".join([self.output_folder, ".".join([self.analysis_name, "h5ad"])])
-        self.adata.write(output_path)
+            for attr in ['distance_to_bmu', 'metaclustering']:
+                if attr in self.adata.obs:
+                    del self.adata.obs[attr]
+        output_path = "/".join([self.output_folder, f"{self.analysis_name}.h5ad"])
+        self.adata.raw.to_adata().write(output_path)
 
     def _remove_intermediate_files(self):
         """
