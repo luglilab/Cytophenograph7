@@ -2,11 +2,8 @@ import sys
 import optparse
 import os
 import warnings
-from cytophenograph import (
-    DataImporter, Clustering, Visualization, PrintLogo,
-    Grouping, Exporting, LoggerSetup, StreamTrajectory
-)
 from cytophenograph import *  # if you need palettes
+from cytophenograph.visualization import Visualization
 import traceback
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)
