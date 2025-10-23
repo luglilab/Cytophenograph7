@@ -1,160 +1,189 @@
 # Cytophenograph
 
-Identifies subpopulations in high-dimensional single-cell data. Cytophenograph is a computational pipeline that was developed to avoid the disadvantages of manual gating. The pipeline is developed using Python3, the clustering method adopted is a custom version of Phenograph (https://github.com/jacoblevine/PhenoGraph) where we insert a blocked seed. Besides Phenograph pipeline needs the following package installed: Pandas,Numpy,Sklearn for data parsing and exploring and UMAP,Seaborn,Matplotlib for data visualization. This method is adaptative both in terms of dimensionality and sample size, making it suitable in a range of settings for which single-cell population structure is of interest, including other cancers or healthy tissues, and for use with other emerging single-cell technologies.
+Cytophenograph is a Python pipeline that identifies immune-cell subpopulations from
+high-dimensional single-cell data. The toolkit combines several community
+algorithms (Phenograph, VIA, FlowSOM, UMAP, PaCMAP, cyCombine, Harmony) with
+custom utilities for data import, preprocessing, trajectory analysis, and
+publication-ready visualisation.
 
-## 1) Installation 
+## Key features
 
-Install Miniconda
-Miniconda is a Python distribution, package manager, and virtual environment solution. We recommend installing Miniconda with Python 3 (miniconda3), as many bioinformatics packages are now transitioning to Python 3. 
-Begin by downloading Miniconda and following the associated installation instructions.
+- **Flexible clustering backends** – switch between Phenograph, VIA, and FlowSOM
+  from a single interface.
+- **Batch handling** – enable cyCombine or Harmony batch correction with a flag.
+- **Dimensionality reduction** – generate UMAP or PaCMAP embeddings for
+  inspection and downstream tools (e.g. cellxgene).
+- **Trajectory & explainability utilities** – optional StreamTrajectory analysis
+  and feature importance reporting.
+- **Reproducible outputs** – exports `.h5ad`, CSV summaries, logs, and figures
+  that are ready for review or follow-up analyses.
 
-https://docs.conda.io/en/latest/miniconda.html
+## Installation
 
-### Create your cytophenograph environment and install the dependences
+### Prerequisites
 
-Test if miniconda3 is installed
+- A recent version of [Miniconda](https://docs.conda.io/en/latest/miniconda.html)
+  or Anaconda with `conda` available on your `PATH`.
+- `git` to clone the repository.
 
-
-```python
-which conda
-```
-
-Clone our repository
-
-
-```python
+```bash
 git clone https://github.com/luglilab/Cytophenograph
+cd Cytophenograph
 ```
 
+### Option 1 – automated setup script (recommended)
 
-### Installation on LINUX machine
-Tested on Debian GNU/Linux server
+For a tested configuration on Linux and macOS, run the helper script included in
+the repository:
 
-**Strategy 1 : Use YML file to clone environment** 
-```python
-conda env create -n Cytophenograph7 -f ./Cytophenograph/environment_cytophenograph7_linux.yml
-conda activate Cytophenograph6
-pip install -e ./Cytophenograph/FlowSOM_LugliLab
-pip install phenograph==1.5.7
+```bash
+bash setup_cytophenograph7.sh
+conda activate Cytophenograph7.1
 ```
-**Strategy 2 : Execute the following command** 
-```python
-conda config --add channels conda-forge
+
+The script configures the required conda channels, creates the
+`Cytophenograph7.1` environment, and installs all Python/R dependencies used in
+the pipeline.
+
+### Option 2 – manual conda installation (Linux)
+
+If you prefer a manual setup, follow the steps below (they mirror the script but
+allow customisation):
+
+```bash
+conda config --add channels defaults
 conda config --add channels bioconda
-conda config --add channels bpteague
-conda create --name Cytophenograph7 python=3.11  r-base hnswlib
+conda config --add channels conda-forge
+conda config --set channel_priority strict
+
+conda create --name Cytophenograph7 python=3.11 hnswlib -y
 conda activate Cytophenograph7
-pip install pyVIA
-conda install -c bioconda scanorama -y
-conda install -c conda-forge datashader -y
-conda install -c anaconda openpyxl -y
-pip install -e ./Cytophenograph/FlowSOM_LugliLab
-pip install phenograph==1.5.7
-pip install fcsy
-conda install -c bioconda bioconductor-flowai -y
-conda install scikit-image -y
+
+conda install -c conda-forge pyarrow -y
+pip install fcsy fasttreeshap==0.1.6 elpigraph-python==0.3.2 phenograph
+pip install marsilea==0.5.6 flowsom==0.2.2 openpyxl pacmap==0.8.0 pypdf==6.1.1
+pip install harmonypy==0.0.10 pyVIA==0.2.4 anndata==0.10.8 scikit-image==0.24.0
+pip install scipy==1.11.4 dask==2024.10.0
 ```
 
-### Installation on MAC machine
-Tested on computer with ios 10.15.7 
-**Strategy 1 : Use YML file to clone environment** 
-```python
-conda env create -n Cytophenograph6 -f ./Cytophenograph/environment_cytophenograph6_mac.yml
-conda activate Cytophenograph6
-pip install -e ./Cytophenograph/FlowSOM_LugliLab
-pip install phenograph==1.5.7
-```
-**Strategy 2 : Execute the following command** 
-```python
-conda config --add channels conda-forge
+> **Note**: FlowSOM relies on Bioconductor packages. If you plan to run the
+> FlowSOM backend, ensure that `bioconductor-flowai`, `bioconductor-flowsom`, and
+> their dependencies are available in your environment (install via conda/bioconda).
+
+### Option 3 – manual conda installation (macOS)
+
+On macOS (tested on 10.15.7), the same steps apply. Replace the environment name
+if desired, and install dependencies as above:
+
+```bash
+conda config --add channels defaults
 conda config --add channels bioconda
-conda config --add channels bpteague
-conda create --name Cytophenograph6 python=3.9  r-base hnswlib 
-conda activate Cytophenograph6
-pip install pyVIA
-conda install -c bioconda scanorama -y
-conda install -c conda-forge datashader -y
-conda install -c anaconda openpyxl
-pip install -e ./Cytophenograph/FlowSOM_LugliLab
-pip install phenograph==1.5.7
-pip install fcsy
-conda install -c bioconda bioconductor-flowai
-conda install scikit-image
+conda config --add channels conda-forge
+conda config --set channel_priority strict
+
+conda create --name Cytophenograph7 python=3.11 hnswlib -y
+conda activate Cytophenograph7
+
+conda install -c conda-forge pyarrow -y
+pip install fcsy fasttreeshap==0.1.6 elpigraph-python==0.3.2 phenograph
+pip install marsilea==0.5.6 flowsom==0.2.2 openpyxl pacmap==0.8.0 pypdf==6.1.1
+pip install harmonypy==0.0.10 pyVIA==0.2.4 anndata==0.10.8 scikit-image==0.24.0
+pip install scipy==1.11.4 dask==2024.10.0
 ```
 
-### Docker 
+## Running the pipeline
+
+The entry point is `cytophenograph.v7.py`. To inspect the full set of options:
+
+```bash
+python cytophenograph.v7.py --help
 ```
-Please visit Docker Hub:
-https://hub.docker.com/r/sinnamone/cytophenograph6
 
-or 
+### Example workflow
 
-use Dockerfile
+The repository contains sample data under `Example_One_Inputs` and
+`Example_Two_Inputs`. The commands below assume the repository lives at
+`$PWD/Cytophenograph7` and that you have created an empty output folder:
 
-docker build  -t cytophenograph6 .
+```bash
+abs_path=$(pwd)
+mkdir -p "$abs_path/output_test"
 
-To test the execution:
+# Phenograph clustering with UMAP embedding
+python cytophenograph.v7.py \
+  -i "$abs_path/Example_One_Inputs/CSVFiles/" \
+  -o "$abs_path/output_test/" \
+  -k 60 \
+  -m "$abs_path/Example_One_Inputs/InfoFile/marker.txt" \
+  -n TestRun \
+  -t 10 \
+  -p "$abs_path/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx" \
+  -c Phenograph \
+  --dimensionality_reduction UMAP
+
+# VIA clustering with PaCMAP and outlier removal
+python cytophenograph.v7.py \
+  -i "$abs_path/Example_One_Inputs/CSVFiles/" \
+  -o "$abs_path/output_test/" \
+  -k 60 \
+  -m "$abs_path/Example_One_Inputs/InfoFile/marker.txt" \
+  -n TestRun \
+  -t 10 \
+  -p "$abs_path/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx" \
+  -c VIA \
+  --dimensionality_reduction PaCMAP \
+  --remove_outliers
+```
+
+Add `-T -y 10 -b -e Condition` to enable StreamTrajectory, limit the number of
+meta-clusters, and perform batch correction on the `Condition` covariate.
+
+### Docker
+
+An example `Dockerfile` is provided. Build and run it as follows:
+
+```bash
+docker build -t cytophenograph7 .
 
 abs_path=$(pwd)
+mkdir -p "$abs_path/output_test"
 
-mkdir -p $abs_path/Cytophenograph/output_test
-
-docker run --entrypoint /bin/bash -v $abs_path:/data -w /data -p 8891:8891  -it cytophenograph6
-
-Inside the docker execute:
-
-python cytophenograph.v6.py -i /data/Example_One_Inputs/CSVFiles/ -o /data/output_test/ -k 60 -m /data/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p /data/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c Phenograph
-
+docker run --rm \
+  --entrypoint /bin/bash \
+  -v "$abs_path":/data \
+  -w /data \
+  -p 8891:8891 \
+  -it cytophenograph7
 ```
 
-###  Move on Phenograph folder
+Inside the container execute the same commands as shown above (paths change to
+`/data`).
 
+## Preparing your data
 
+- **Input folder** – contains only CSV or FCS files exported from FlowJo (after
+  compensation and transformation). All files must share the exact same header.
+- **Marker list** – text file listing the features (channels/markers) to exclude
+  from clustering. Make sure all markers exist in every input file header.
+- **Info/phenotype file** – Excel workbook with columns `Sample`, `Cell_type`,
+  `EXP`, `ID`, `Time_point`, `Condition`, and `Count`. The number of rows must
+  match the number of input files.
 
-```python
-python ./Cytophenograph/cytophenograph.v7.py --help
-```
+## Outputs
 
+- **.h5ad project** – ready to explore in [cellxgene](https://cellxgene.cziscience.com/).
+- **CSV summaries** – per-cluster and per-sample statistics with both absolute
+  and percentage frequencies.
+- **Logs & figures** – execution log, dimensionality reductions, and trajectory
+  plots.
 
-###  Test Execution 
-```python
-abs_path=$(pwd)
-mkdir -p $abs_path/Cytophenograph7/output_test
-# Run Phenograph
-python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c Phenograph --dimensionality_reduction UMAP 
+## Troubleshooting
 
-python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c Phenograph --dimensionality_reduction PaCMAP
+- Some Bioconductor packages still expect `scipy < 1.5`. When installing
+  FlowSOM-related dependencies you may encounter warnings about version pinning;
+  they can usually be ignored if the installation completes successfully.
+- If `conda` reports missing Bioconductor packages, ensure the `bioconda` channel
+  is enabled and channel priority is set to `strict`.
 
-python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c Phenograph --dimensionality_reduction PaCMAP -T -y 10 -b -e Condition 
-# Run VIA
-python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c VIA --dimensionality_reduction UMAP 
-
-python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c VIA --dimensionality_reduction PaCMAP --remove_outliers True 
-
-python ./Cytophenograph7/cytophenograph.v7.py -i $abs_path/Cytophenograph7/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph7/output_test/ -k 60 -m $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/marker.txt -n Test -t 10 -p $abs_path/Cytophenograph7/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c VIA --dimensionality_reduction PaCMAP --remove_outliers True  -y 10 -b -e Condition 
-# Run Flowsom
-python ./Cytophenograph/cytophenograph.v6.py -i $abs_path/Cytophenograph/Example_One_Inputs/CSVFiles/ -o $abs_path/Cytophenograph/output_test/ -x 5 -y 31 -m $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/marker.txt  -n Test -t 10 -p $abs_path/Cytophenograph/Example_One_Inputs/InfoFile/Info_file_bulk_Test.xlsx -c FlowSOM
-
-```
-# 
-
-Pipeline has been testen on Linux and Mac OS. 
-Know bug:  Scipy  version must <1.4.1, During the execution of "pip install scipy==1.4.1 --use-feature=2020-resolver". User could obtain this warning "ERROR: scanorama 1.6 requires intervaltree==2.1.0, but you'll have intervaltree 3.0.2 which is incompatible.
-anndata 0.7.4 requires pandas>=1.0, but you'll have pandas 0.25.3 which is incompatible.
-phenograph 1.5.7 requires scipy>=1.5.1, but you'll have scipy 1.4.1 which is incompatible."
-Please ignore this warning. 
-
-**File preparation:**
-
- - [ Input folder]: This folder must contains **only** csv file exported from flowjo after compensation and trasformation. CSV must have same identical header. 
- - [Marker list]: This file must contains the features (channel or marker) to exclude. Please check that channel is included in the header of all csv files. (Example here: https://github.com/luglilab/Cytophenograph/blob/master/Test_dataset/CD8_bulk_markers_to_exclude.txt )
- - [Pheno File]: Excel file (Example here: https://github.com/luglilab/Cytophenograph/blob/master/Test_dataset/Info_file_bulk_Test.xlsx ) with the following column "Sample Cell_type EXP ID Time_point Condition Count". Number of row should be the same of input CSV. 
-
-
-**Output**
- - [Output Folder]: Empty folder where user will find .h5ad file ( ready to use for Cellxgene https://chanzuckerberg.github.io/cellxgene/), CSVcluster folder and CSVsample folder with Tot_counts.txt and Tot_percentage.txtand with absolute and percentage frequency and log.txt with analysis execution information. 
- 
- **Graphics output**
- h5ad file with UMAP and others graphical output could be open with Cellxgene ( https://chanzuckerberg.github.io/cellxgene/ ). 
-
+For questions or contributions, please open an issue on the repository.
 
