@@ -187,3 +187,15 @@ Inside the container execute the same commands as shown above (paths change to
 
 For questions or contributions, please open an issue on the repository.
 
+
+## Documentation
+
+The project documentation is built with [Sphinx](https://www.sphinx-doc.org/) and
+configured for Read the Docs. The source files live in :file:`docs/source/` and
+can be built locally with::
+
+   pip install -r docs/requirements.txt
+   sphinx-build -b html docs/source docs/build/html
+
+Pushes to the default branch can be connected to Read the Docs to publish the
+latest HTML documentation automatically.
