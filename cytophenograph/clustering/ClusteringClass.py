@@ -21,7 +21,7 @@ import random
 import matplotlib.pyplot as plt
 random.seed(42)
 np.random.seed(42)
-from .utility.LogClass import LoggerSetup
+from ..utility.LogClass import LoggerSetup
 
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)
