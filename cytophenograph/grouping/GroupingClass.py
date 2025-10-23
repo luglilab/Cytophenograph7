@@ -1,18 +1,17 @@
 import os
-import pandas as pd
-import fcsy
-from .utility.LogClass import LoggerSetup
 import warnings
+
+import fcsy
 import matplotlib.pyplot as plt
-import seaborn as sns
 import numpy as np
-from scipy.cluster.hierarchy import linkage, leaves_list, dendrogram
-from matplotlib.gridspec import GridSpec
-from matplotlib.colors import Normalize
+import pandas as pd
+import seaborn as sns
 from matplotlib.cm import ScalarMappable
-from scipy.cluster.hierarchy import linkage, leaves_list, dendrogram
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.gridspec import GridSpec
+from scipy.cluster.hierarchy import dendrogram, leaves_list, linkage
+
+from ..utility.LogClass import LoggerSetup
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)
 warnings.simplefilter("ignore", category=DeprecationWarning)
