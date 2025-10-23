@@ -7,9 +7,9 @@ from matplotlib.patches import Polygon
 import networkx as nx
 from pandas.api.types import is_string_dtype, is_numeric_dtype
 from cytophenograph.visualization.palettes import build_palette_mapping
-
+import seaborn as sns
 from .base import TrajectoryBase  # for type clarity
-
+from sklearn.preprocessing import MinMaxScaler
 
 class TrajectoryViz(TrajectoryBase):
     """All plotting for trajectories and flat-tree/stream views."""
@@ -116,82 +116,203 @@ class TrajectoryViz(TrajectoryBase):
                     fig_legend_order=None, fig_legend_ncol=1, fig_colorbar_aspect=30,
                     vmin=None, vmax=None, fig_path=None, fig_name=None,
                     pad=1.08, w_pad=None, h_pad=None):
-        if fig_path is None: fig_path = self.output_folder
+        """
+        Stream plot with categorical, *_pseudotime (continuous viridis), and numeric (continuous turbo) modes.
+        - Auto min-max scales numeric VAR features to [0,1] before computing polygons, ensuring 0–1 colorbars.
+        """
+        if fig_path is None:
+            fig_path = self.output_folder
         fig_size = self.figsize
         color = list(dict.fromkeys(color or ['label']))
 
-        dict_ann = {}; use_turbo = False
+        # ---- Collect annotations & mark if any numeric VAR is used (to choose colormap turbo) ----
+        dict_ann = {}
+        use_turbo = False  # if any feature comes from var_names, we default to turbo for numeric
         for ann in color:
             if ann in self.adata.obs.columns:
                 dict_ann[ann] = self.adata.obs[ann]
             elif ann in self.adata.var_names:
-                dict_ann[ann] = self.adata.obs_vector(ann); use_turbo = True
+                # Pull expression vector
+                vec = self.adata.obs_vector(ann)
+
+                # ---- AUTO MIN-MAX SCALE for numeric VAR features BEFORE polygon computation ----
+                # (to guarantee colorbars in [0,1])
+                # Handle constant vectors safely
+                vmin0 = np.nanmin(vec)
+                vmax0 = np.nanmax(vec)
+                if np.isfinite(vmin0) and np.isfinite(vmax0) and vmax0 > vmin0:
+                    vec = (vec - vmin0) / (vmax0 - vmin0)
+                else:
+                    vec = np.zeros_like(vec, dtype=float)
+
+                dict_ann[ann] = pd.Series(vec, index=self.adata.obs_names, name=ann)
+                use_turbo = True
             else:
                 raise ValueError(f"'{ann}' not found in obs or var.")
 
+        # ---- Root & preference handling ----
         flat_tree = self.adata.uns['flat_tree']
         label_to_node = {v: k for k, v in nx.get_node_attributes(flat_tree, 'label').items()}
-        if root not in label_to_node: raise ValueError(f"There is no root '{root}'")
+        if root not in label_to_node:
+            raise ValueError(f"There is no root '{root}'")
         preference_nodes = [label_to_node[x] for x in preference] if preference else None
 
+        # ---- Legend order for categorical features ----
         legend_order = {ann: np.unique(dict_ann[ann]) for ann in color if is_string_dtype(dict_ann[ann])}
-        for ann in legend_order:
-            legend_order[ann] = sorted(legend_order[ann], key=lambda x: int(x) if str(x).isdigit() else str(x))
+        for ann_ in list(legend_order.keys()):
+            legend_order[ann_] = sorted(legend_order[ann_], key=lambda x: int(x) if str(x).isdigit() else str(x))
+        if fig_legend_order:
+            if not isinstance(fig_legend_order, dict):
+                raise TypeError("`fig_legend_order` must be a dict")
+            for ann_, order_ in fig_legend_order.items():
+                if ann_ in legend_order:
+                    legend_order[ann_] = order_
 
+        # ---- Compute polygons for categorical and/or numeric once ----
         dict_plot = {}
         if any(is_string_dtype(v) for v in dict_ann.values()):
-            dict_verts, dict_extent = self.cal_stream_polygon_string(dict_ann, root=root, preference=preference_nodes,
-                                                                     dist_scale=dist_scale,
-                                                                     factor_num_win=factor_num_win,
-                                                                     factor_min_win=factor_min_win,
-                                                                     factor_width=factor_width,
-                                                                     log_scale=log_scale, factor_zoomin=factor_zoomin)
-            dict_plot['string'] = [dict_verts, dict_extent]
-        if any(is_numeric_dtype(v) for v in dict_ann.values()):
-            verts, extent, ann_order, dict_ann_df, dict_im_array = self.cal_stream_polygon_numeric(
-                dict_ann, root=root, preference=preference_nodes, dist_scale=dist_scale,
-                factor_num_win=factor_num_win, factor_min_win=factor_min_win, factor_width=factor_width,
-                factor_nrow=factor_nrow, factor_ncol=factor_ncol, log_scale=log_scale, factor_zoomin=factor_zoomin)
-            dict_plot['numeric'] = [verts, extent, ann_order, dict_ann_df, dict_im_array]
+            dict_verts_str, dict_extent_str = self.cal_stream_polygon_string(
+                dict_ann, root=root, preference=preference_nodes,
+                dist_scale=dist_scale,
+                factor_num_win=factor_num_win, factor_min_win=factor_min_win,
+                factor_width=factor_width, log_scale=log_scale, factor_zoomin=factor_zoomin
+            )
+            dict_plot['string'] = [dict_verts_str, dict_extent_str]
 
+        if any(is_numeric_dtype(v) for v in dict_ann.values()) or any(("_pseudotime" in k) for k in dict_ann.keys()):
+            verts_num, extent_num, ann_order_num, dict_ann_df_num, dict_im_array_num = self.cal_stream_polygon_numeric(
+                dict_ann, root=root, preference=preference_nodes, dist_scale=dist_scale,
+                factor_num_win=factor_num_win, factor_min_win=factor_min_win,
+                factor_width=factor_width, factor_nrow=factor_nrow, factor_ncol=factor_ncol,
+                log_scale=log_scale, factor_zoomin=factor_zoomin
+            )
+            dict_plot['numeric'] = [verts_num, extent_num, ann_order_num, dict_ann_df_num, dict_im_array_num]
+
+        # ---- Plot each requested feature ----
         for ann in color:
             fig, ax = plt.subplots(figsize=fig_size)
+
+            # --- CATEGORICAL: same palette logic as plot_stream_sc ---
             if is_string_dtype(dict_ann[ann]):
-                unique_vals = legend_order[ann]
-                color_mapping = build_palette_mapping(unique_vals)
-                verts = dict_plot['string'][0][ann]; extent = dict_plot['string'][1][ann]
-                xmin, xmax, ymin, ymax = extent['xmin'], extent['xmax'], extent['ymin'], extent['ymax']
-                ymin -= (ymax - ymin) * 0.1; ymax += (ymax - ymin) * 0.1
+                # Preferred order: categorical categories; else numeric-aware sorted
+                if pd.api.types.is_categorical_dtype(dict_ann[ann]):
+                    hue_order = list(dict_ann[ann].cat.categories)
+                else:
+                    uniq = np.unique(dict_ann[ann])
+                    hue_order = sorted(uniq, key=lambda x: int(x) if str(x).isdigit() else str(x))
+
+                raw_palette = self.adata.uns.get(f"{ann}_colors", None)
+                if raw_palette is not None and len(raw_palette) >= len(hue_order):
+                    palette_map = dict(zip(hue_order, raw_palette[:len(hue_order)]))
+                else:
+                    # Fallback to mpl default cycle
+                    import matplotlib as mpl
+                    from itertools import cycle
+                    default_colors = list(mpl.rcParams['axes.prop_cycle'].by_key().get('color', []))
+                    if not default_colors:
+                        default_colors = ['C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9']
+                    palette_map = dict(zip(hue_order, (c for c in cycle(default_colors))))
+
+                verts = dict_plot['string'][0][ann]
+                extent = dict_plot['string'][1][ann]
+                xmin, xmax = extent['xmin'], extent['xmax']
+                ymin, ymax = extent['ymin'], extent['ymax']
+                ymin -= (ymax - ymin) * 0.1
+                ymax += (ymax - ymin) * 0.1
+
                 legend_labels = []
-                for ann_i in unique_vals:
-                    ann_i_str = str(ann_i)
-                    polygon = Polygon(verts[ann_i], closed=True, color=color_mapping.get(ann_i_str, 'gray'),
-                                      alpha=0.8, lw=0)
-                    ax.add_patch(polygon); legend_labels.append(ann_i_str)
-                ax.legend(legend_labels, bbox_to_anchor=(1.03, 0.5), loc='center left',
-                          ncol=fig_legend_ncol, frameon=False, columnspacing=0.4, borderaxespad=0.2, handletextpad=0.3)
+                for ann_i in hue_order:
+                    polygon = Polygon(verts[ann_i], closed=True, color=palette_map[ann_i], alpha=0.8, lw=0)
+                    ax.add_patch(polygon)
+                    legend_labels.append(str(ann_i))
+
+                ax.legend(
+                    legend_labels, bbox_to_anchor=(1.03, 0.5), loc='center left',
+                    ncol=fig_legend_ncol, frameon=False, columnspacing=0.4,
+                    borderaxespad=0.2, handletextpad=0.3
+                )
+
+            # --- SPECIAL CONTINUOUS: *_pseudotime → viridis (assumed already scaled by numeric pipeline) ---
+            elif "_pseudotime" in ann:
+                verts, extent, ann_order, dict_ann_df, dict_im_array = dict_plot['numeric']
+                xmin, xmax = extent['xmin'], extent['xmax']
+                ymin, ymax = extent['ymin'], extent['ymax']
+                ymin -= (ymax - ymin) * 0.1
+                ymax += (ymax - ymin) * 0.1
+
+                last_im = None
+                for ann_i in ann_order:
+                    last_im = ax.imshow(
+                        dict_im_array[ann][ann_i], interpolation='bicubic',
+                        extent=[xmin, xmax, ymin, ymax], aspect='auto', cmap="viridis"
+                    )
+                    clip_path = Polygon(verts[ann_i], facecolor='none', edgecolor='none', closed=True)
+                    ax.add_patch(clip_path)
+                    last_im.set_clip_path(clip_path)
+
+                cbar = plt.colorbar(last_im, ax=ax, pad=0.04, fraction=0.02, aspect=fig_colorbar_aspect)
+                cbar.solids.set_edgecolor("face")
+                cbar.set_label(ann, rotation=270, labelpad=12, fontsize=10, fontweight='bold')
+                ticks = np.linspace(0, 1, 6)
+                cbar.set_ticks(ticks)
+                cbar.set_ticklabels([f"{t:.1f}" for t in ticks])
+                cbar.ax.tick_params(labelsize=8)
+
+            # --- NUMERIC CONTINUOUS: turbo if var-driven (use_turbo), labeled colorbar, ticks 0–1 ---
             else:
                 verts, extent, ann_order, dict_ann_df, dict_im_array = dict_plot['numeric']
-                xmin, xmax, ymin, ymax = extent['xmin'], extent['xmax'], extent['ymin'], extent['ymax']
-                ymin -= (ymax - ymin) * 0.1; ymax += (ymax - ymin) * 0.1
-                cmap = 'turbo' if use_turbo else None
-                for ann_i in ann_order:
-                    vmin_i = dict_ann_df[ann].loc[ann_i].min() if vmin is None else vmin
-                    vmax_i = dict_ann_df[ann].loc[ann_i].max() if vmax is None else vmax
-                    im = ax.imshow(dict_im_array[ann][ann_i], interpolation='bicubic', extent=[xmin, xmax, ymin, ymax],
-                                   vmin=vmin_i, vmax=vmax_i, aspect='auto', cmap=cmap)
-                    clip_path = Polygon(verts[ann_i], facecolor='none', edgecolor='none', closed=True)
-                    ax.add_patch(clip_path); im.set_clip_path(clip_path)
-                    plt.colorbar(im, ax=ax, pad=0.04, fraction=0.02, aspect=fig_colorbar_aspect)
-                if use_turbo: ax.set_title(f'{ann} (intensity)', fontsize=12)
+                xmin, xmax = extent['xmin'], extent['xmax']
+                ymin, ymax = extent['ymin'], extent['ymax']
+                ymin -= (ymax - ymin) * 0.1
+                ymax += (ymax - ymin) * 0.1
 
-            ax.set_xlim(xmin, xmax); ax.set_ylim(ymin, ymax)
+                cmap = 'turbo' if use_turbo else None
+                last_im = None
+                for ann_i in ann_order:
+                    # Since we scaled var features to [0,1], default vmin/vmax are 0/1 unless user overrides
+                    vmin_i = 0.0 if (vmin is None and ann in self.adata.var_names) else (
+                        dict_ann_df[ann].loc[ann_i].min() if vmin is None else vmin)
+                    vmax_i = 1.0 if (vmax is None and ann in self.adata.var_names) else (
+                        dict_ann_df[ann].loc[ann_i].max() if vmax is None else vmax)
+                    last_im = ax.imshow(
+                        dict_im_array[ann][ann_i], interpolation='bicubic',
+                        extent=[xmin, xmax, ymin, ymax], vmin=vmin_i, vmax=vmax_i,
+                        aspect='auto', cmap=cmap
+                    )
+                    clip_path = Polygon(verts[ann_i], facecolor='none', edgecolor='none', closed=True)
+                    ax.add_patch(clip_path)
+                    last_im.set_clip_path(clip_path)
+
+                cbar = plt.colorbar(last_im, ax=ax, pad=0.04, fraction=0.02, aspect=fig_colorbar_aspect)
+                cbar.solids.set_edgecolor("face")
+                label_txt = f"{ann} scaled expression" if ann in self.adata.var_names else f"{ann}"
+                cbar.set_label(label_txt, rotation=270, labelpad=12, fontsize=10, fontweight='bold')
+
+                # If var feature (auto-scaled), show 0–1 ticks; else derive from range unless user set vmin/vmax
+                if ann in self.adata.var_names and vmin is None and vmax is None:
+                    ticks = np.linspace(0, 1, 6)
+                    cbar.set_ticks(ticks)
+                    cbar.set_ticklabels([f"{t:.1f}" for t in ticks])
+                cbar.ax.tick_params(labelsize=8)
+
+                if use_turbo:
+                    ax.set_title(f'{ann} (intensity)', fontsize=12)
+
+            # ---- Common axes cosmetics ----
+            ax.set_xlim(xmin, xmax)
+            ax.set_ylim(ymin, ymax)
             ax.set_xlabel("pseudotime", labelpad=2)
-            ax.spines['left'].set_visible(False); ax.spines['right'].set_visible(False); ax.spines['top'].set_visible(False)
-            ax.get_yaxis().set_visible(False); ax.locator_params(axis='x', nbins=8); ax.tick_params(axis="x", pad=-1)
+            ax.spines['left'].set_visible(False)
+            ax.spines['right'].set_visible(False)
+            ax.spines['top'].set_visible(False)
+            ax.get_yaxis().set_visible(False)
+            ax.locator_params(axis='x', nbins=8)
+            ax.tick_params(axis="x", pad=-1)
             ax.set_title(f'Root: {root}, Color: {ann}', fontsize=14)
+
             plt.tight_layout(pad=pad, h_pad=h_pad, w_pad=w_pad)
             fig_name_use = fig_name or f"{root}_{ann}.pdf"
+            import os
             os.makedirs(fig_path, exist_ok=True)
             plt.savefig(os.path.join(fig_path, fig_name_use), pad_inches=1, bbox_inches='tight', dpi=100)
             plt.close(fig)
@@ -220,6 +341,11 @@ class TrajectoryViz(TrajectoryBase):
         ft_node_label = nx.get_node_attributes(flat_tree, 'label')
         df_plot = pd.DataFrame(index=self.adata.obs.index, data=self.adata.obsm['X_spring'], columns=['FlatTree1', 'FlatTree2'])
         for ann in color: df_plot[ann] = dict_ann[ann]
+        scaler = MinMaxScaler()
+        if ann in self.adata.var.index:
+            df_plot[ann] = scaler.fit_transform(df_plot[[ann]])
+        else:
+            pass
         df_plot_shuf = df_plot.sample(frac=1, random_state=100)
 
         legend_order = {ann: sorted(np.unique(df_plot_shuf[ann]), key=lambda x: int(x) if str(x).isdigit() else str(x))
@@ -231,18 +357,32 @@ class TrajectoryViz(TrajectoryBase):
 
         fig_ncol = min(fig_ncol, len(color)); fig_nrow = int(np.ceil(len(color) / fig_ncol))
         fig = plt.figure(figsize=(fig_size[0] * fig_ncol * 1.05, fig_size[1] * fig_nrow))
-
         for i, ann in enumerate(color):
             ax_i = fig.add_subplot(fig_nrow, fig_ncol, i + 1)
             if is_string_dtype(df_plot[ann]):
-                color_mapping = build_palette_mapping(unique_vals)
-                sc_i = sns.scatterplot(ax=ax_i, x='FlatTree1', y='FlatTree2',
-                                       hue=ann, hue_order=unique_vals,
-                                       data=df_plot_shuf, alpha=alpha, linewidth=0,
-                                       palette=color_mapping, s=dot_size)
+                self.unique_vals = np.unique(df_plot[ann])
+                if all(str(v).isdigit() for v in self.unique_vals):
+                    self.unique_vals = sorted(self.unique_vals, key=lambda x: int(x))
+                else:
+                    self.unique_vals = sorted(self.unique_vals)
+                sns.scatterplot(ax=ax_i, x='FlatTree1', y='FlatTree2',
+                                hue=ann, hue_order=self.unique_vals,
+                                       data=df_plot_shuf, alpha=alpha, linewidth=0, s=dot_size,
+                                       palette=self.adata.uns[ann+'_colors'])
                 handles, labels = ax_i.get_legend_handles_labels()
                 ax_i.legend(handles=handles, labels=labels, bbox_to_anchor=(1, 0.5), loc='center left',
                             ncol=fig_legend_ncol, frameon=False)
+            elif "_pseudotime" in ann:
+                sc_i = ax_i.scatter(
+                    df_plot_shuf['FlatTree1'], df_plot_shuf['FlatTree2'],
+                    c=df_plot_shuf[ann], cmap="viridis",
+                    alpha=alpha, s=dot_size
+                )
+                # Create colorbar
+                cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.02, fraction=0.05, aspect=40)
+                cbar.solids.set_edgecolor("face")
+                # Label the colorbar with the current feature name
+                cbar.set_label(ann, rotation=270, labelpad=12, fontsize=10, fontweight='bold')
             else:
                 vmin_i = df_plot[ann].min() if vmin is None else vmin
                 vmax_i = df_plot[ann].max() if vmax is None else vmax
@@ -250,9 +390,16 @@ class TrajectoryViz(TrajectoryBase):
                 sc_i = ax_i.scatter(df_plot_shuf['FlatTree1'], df_plot_shuf['FlatTree2'],
                                     c=df_plot_shuf[ann], vmin=vmin_i, vmax=vmax_i,
                                     alpha=alpha, cmap=cmap, s=dot_size)
-                cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.01, fraction=0.05, aspect=40)
-                cbar.solids.set_edgecolor("face"); cbar.ax.locator_params(nbins=5)
-
+                cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.02, fraction=0.05, aspect=40)
+                cbar.solids.set_edgecolor("face")
+                # Label the colorbar with the current feature name
+                cbar.set_label(ann + " scaled expression", rotation=270, labelpad=12, fontsize=10, fontweight='bold')
+                # Force 6 evenly spaced ticks between 0 and 1
+                ticks = np.linspace(0, 1, 6)
+                cbar.set_ticks(ticks)
+                cbar.set_ticklabels([f"{t:.1f}" for t in ticks])
+                # Optional: format tick appearance
+                cbar.ax.tick_params(labelsize=8)
             for edge_i in flat_tree.edges():
                 branch_i_pos = np.array([ft_node_pos[i] for i in edge_i])
                 ax_i.plot(branch_i_pos[:, 0], branch_i_pos[:, 1], c='black', alpha=0.8)
@@ -261,10 +408,11 @@ class TrajectoryViz(TrajectoryBase):
                 ax_i.text(ft_node_pos[node_i][0], ft_node_pos[node_i][1], ft_node_label[node_i],
                           color='black', fontsize=1 * plt.rcParams['font.size'], ha='left', va='bottom')
 
-            ax_i.set_xlabel("FlatTree1", labelpad=2); ax_i.set_ylabel("FlatTree2", labelpad=0)
-            ax_i.locator_params(axis='x', nbins=5); ax_i.locator_params(axis='y', nbins=5)
-            ax_i.tick_params(axis="x", pad=-1); ax_i.tick_params(axis="y", pad=-3)
-            ax_i.set_title(f'Root: {root}, Color: {ann}', fontsize=14)
+            ax_i.locator_params(axis='x', nbins=5)
+            ax_i.locator_params(axis='y', nbins=5)
+            ax_i.tick_params(axis="x", pad=3, labelsize=9)
+            ax_i.tick_params(axis="y", pad=3, labelsize=9)
+            ax_i.set_title(f'Color: {ann}', fontsize=14,fontweight='bold')
 
         plt.tight_layout(pad=pad, h_pad=h_pad, w_pad=w_pad)
         fig_name_use = fig_name or f"{self.analysis_name}_{root}_{color[0]}.pdf"
@@ -315,8 +463,12 @@ class TrajectoryViz(TrajectoryBase):
         df_plot = pd.DataFrame(index=self.adata.obs.index, data=self.adata.obsm['X_stream_' + root],
                                columns=['pseudotime', 'dist'])
         for ann in color: df_plot[ann] = dict_ann[ann]
+        scaler = MinMaxScaler()
+        if ann in self.adata.var.index:
+            df_plot[ann] = scaler.fit_transform(df_plot[[ann]])
+        else:
+            pass
         df_plot_shuf = df_plot.sample(frac=1, random_state=100)
-
         legend_order = {ann: np.unique(df_plot_shuf[ann]) for ann in color if is_string_dtype(df_plot_shuf[ann])}
         if fig_legend_order:
             if not isinstance(fig_legend_order, dict): raise TypeError("`fig_legend_order` must be a dictionary")
@@ -326,24 +478,50 @@ class TrajectoryViz(TrajectoryBase):
         for ann in color:
             fig = plt.figure(figsize=fig_size); ax_i = fig.add_subplot(1, 1, 1)
             if is_string_dtype(df_plot[ann]):
-                unique_vals = np.unique(df_plot[ann])
-                if all(str(v).isdigit() for v in unique_vals):
-                    unique_vals = sorted(unique_vals, key=lambda x: int(x))
+                self.unique_vals = np.unique(df_plot[ann])
+                if all(str(v).isdigit() for v in self.unique_vals):
+                    self.unique_vals = sorted(self.unique_vals, key=lambda x: int(x))
                 else:
-                    unique_vals = sorted(unique_vals)
-                palette = color_palette("husl", len(unique_vals))
-                sc_i = sns.scatterplot(ax=ax_i, x='pseudotime', y='dist', hue=ann, hue_order=unique_vals,
-                                       data=df_plot_shuf, alpha=alpha, linewidth=0, s=dot_size, palette=palette)
+                    self.unique_vals = sorted(self.unique_vals)
+                sns.scatterplot(ax=ax_i, x='pseudotime', y='dist', hue=ann, hue_order=self.unique_vals,
+                                       data=df_plot_shuf, alpha=alpha, linewidth=0, s=dot_size,
+                                       palette=self.adata.uns[ann+'_colors'])
                 handles, labels = ax_i.get_legend_handles_labels()
                 ax_i.legend(handles=handles, labels=labels, bbox_to_anchor=(1, 0.5),
                             loc='center left', ncol=fig_legend_ncol, frameon=False)
+            elif "_pseudotime" in ann:
+                sc_i = ax_i.scatter(
+                    df_plot_shuf['pseudotime'], df_plot_shuf['dist'],
+                    c=df_plot_shuf[ann], cmap="viridis",
+                    alpha=alpha, s=dot_size
+                )
+                # Create colorbar
+                cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.02, fraction=0.05, aspect=40)
+                cbar.solids.set_edgecolor("face")
+                # Label the colorbar with the current feature name
+                cbar.set_label(ann, rotation=270, labelpad=12, fontsize=10, fontweight='bold')
             else:
                 vmin_i = df_plot[ann].min() if vmin is None else vmin
                 vmax_i = df_plot[ann].max() if vmax is None else vmax
-                sc_i = ax_i.scatter(df_plot_shuf['pseudotime'], df_plot_shuf['dist'],
-                                    c=df_plot_shuf[ann], vmin=vmin_i, vmax=vmax_i, alpha=alpha, s=dot_size)
-                cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.01, fraction=0.05, aspect=40)
-                cbar.solids.set_edgecolor("face"); cbar.ax.locator_params(nbins=5)
+                sc_i = ax_i.scatter(
+                    df_plot_shuf['pseudotime'], df_plot_shuf['dist'],
+                    c=df_plot_shuf[ann], vmin=vmin_i, vmax=vmax_i, cmap="turbo",
+                    alpha=alpha, s=dot_size
+                )
+                # Create colorbar
+                cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.02, fraction=0.05, aspect=40)
+                cbar.solids.set_edgecolor("face")
+
+                # Label the colorbar with the current feature name
+                cbar.set_label(ann+ " scaled expression", rotation=270, labelpad=12, fontsize=10, fontweight='bold')
+
+                # Force 6 evenly spaced ticks between 0 and 1
+                ticks = np.linspace(0, 1, 6)
+                cbar.set_ticks(ticks)
+                cbar.set_ticklabels([f"{t:.1f}" for t in ticks])
+
+                # Optional: format tick appearance
+                cbar.ax.tick_params(labelsize=8)
 
             for edge_i in stream_edges.keys():
                 branch_i_pos = stream_edges[edge_i]
@@ -367,3 +545,5 @@ class TrajectoryViz(TrajectoryBase):
             os.makedirs(fig_path, exist_ok=True)
             plt.savefig(os.path.join(fig_path, fn), pad_inches=1, bbox_inches='tight', dpi=100)
             plt.close(fig)
+
+# plot_stream_sc --> plot_stream_sc_all

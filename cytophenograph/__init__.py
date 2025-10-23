@@ -6,7 +6,6 @@ from .PrintLogoClass import PrintLogo
 from .GroupingClass import Grouping
 from .ExportingClass import Exporting
 from .LogClass import LoggerSetup
-from .StreamClass import StreamTrajectory
 from .PaletteClass import *
 from .visualization import Visualization
 from .trajectory import StreamTrajectory

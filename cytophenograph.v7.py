@@ -206,7 +206,7 @@ def main():
             trajectory.elastic_principal_graph()
             trajectory.plot_stream_sc_all()
             trajectory.plot_flat_tree_all()
-            trajectory.plot_stream_all()
+            # trajectory.plot_stream_all()
             trajectory.clean_uns()
 
             # Export results
