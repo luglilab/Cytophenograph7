@@ -3,7 +3,7 @@ import scipy.sparse
 from sklearn.preprocessing import MinMaxScaler
 import scanpy as sc
 import warnings
-from cytophenograph.utility import LoggerSetup
+from cytophenograph.utility.LogClass import LoggerSetup
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)
 warnings.simplefilter("ignore", category=DeprecationWarning)
