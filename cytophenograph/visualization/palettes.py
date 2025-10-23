@@ -4,7 +4,7 @@ from __future__ import annotations
 from itertools import cycle, islice
 from typing import Iterable, List, Sequence
 
-from ..PaletteClass import cet_g_bw, sc_color
+from ..utility.PaletteClass import cet_g_bw, sc_color
 
 DEFAULT_EXTENDED = cet_g_bw
 DEFAULT_BASE = sc_color

@@ -2,7 +2,7 @@ import os, re, warnings
 import numpy as np
 import pandas as pd
 import scanpy as sc
-from ..LogClass import LoggerSetup
+from ..utility.LogClass import LoggerSetup
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)
 warnings.simplefilter("ignore", category=DeprecationWarning)

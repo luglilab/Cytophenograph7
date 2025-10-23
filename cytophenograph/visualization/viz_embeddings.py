@@ -3,7 +3,7 @@ import pandas as pd
 import scanpy as sc
 import matplotlib.pyplot as plt
 import matplotlib as mpl
-from ..PaletteClass import *   # needs sc_color, cet_g_bw, etc.
+from ..utility.PaletteClass import *   # needs sc_color, cet_g_bw, etc.
 
 class VizEmbeddings:
     # ------- Step 1: generation + save CSV -------

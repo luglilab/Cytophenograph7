@@ -5,7 +5,7 @@ import warnings
 import pandas as pd
 import scanpy as sc
 
-from ..LogClass import LoggerSetup
+from ..utility.LogClass import LoggerSetup
 from .io import IOMixin
 from .markers import MarkerMixin
 from .processing import ProcessingMixin

@@ -16,7 +16,7 @@ from scipy.signal import savgol_filter
 from statsmodels.nonparametric.smoothers_lowess import lowess
 import elpigraph
 from ..visualization.palettes import get_branch_palette, get_nominal_palette
-from ..LogClass import LoggerSetup
+from ..utility.LogClass import LoggerSetup
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)
 warnings.simplefilter("ignore", category=DeprecationWarning)
