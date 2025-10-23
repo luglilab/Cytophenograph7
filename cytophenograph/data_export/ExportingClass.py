@@ -11,15 +11,19 @@ warnings.simplefilter("ignore", category=DeprecationWarning)
 class Exporting:
     def __init__(self, adata, output_folder, analysis_name, runtime, tool, k_coef=None, knn=None):
         """
-        Initialize the Exporting class with necessary attributes.
+        Initialize the exporting workflow with metadata about the current run.
 
-        :param adata: AnnData object containing the data
-        :param output_folder: Path to the output folder
-        :param analysis_name: Name of the analysis
-        :param runtime: Runtime mode (Full, UMAP, Clustering)
-        :param tool: Clustering tool used (Phenograph, VIA, FlowSOM)
-        :param k_coef: Coefficient for Phenograph clustering (optional)
-        :param knn: Number of nearest neighbors for VIA (optional)
+        Parameters:
+        - adata: AnnData, the annotated data matrix to export.
+        - output_folder: str, the destination directory for exported artifacts.
+        - analysis_name: str, the name used to prefix generated files.
+        - runtime: str, the pipeline mode that determines export breadth.
+        - tool: str, the clustering tool identifier (e.g., Phenograph, VIA, FlowSOM).
+        - k_coef: Optional[int], the Phenograph neighborhood size when applicable.
+        - knn: Optional[int], the VIA nearest-neighbor count when applicable.
+
+        Returns:
+        - None
         """
         self.adata = adata
         self.output_folder = output_folder
@@ -39,7 +43,10 @@ class Exporting:
 
     def exporting(self):
         """
-        Export data to an .h5ad file.
+        Orchestrate the full exporting routine based on runtime and clustering tool.
+
+        Returns:
+        - None
         """
         if self.log:
             self.log.warning("PART 4")
@@ -64,7 +71,10 @@ class Exporting:
 
     def _handle_non_umap_runtime(self):
         """
-        Handle exporting when runtime is not UMAP.
+        Route exporting logic when full clustering outputs are required.
+
+        Returns:
+        - None
         """
         if self.tool == "Phenograph":
             self._export_phenograph()
@@ -75,7 +85,10 @@ class Exporting:
 
     def _export_phenograph(self):
         """
-        Export data specific to Phenograph clustering.
+        Prepare and export results generated with Phenograph clustering.
+
+        Returns:
+        - None
         """
         cluster_col = f"{self.tool}_{self.k_coef}"
         self.adata.obs[cluster_col] = self.adata.obs['cluster'].astype("str")
@@ -88,7 +101,10 @@ class Exporting:
 
     def _export_via(self):
         """
-        Export data specific to VIA clustering.
+        Prepare and export results generated with VIA clustering.
+
+        Returns:
+        - None
         """
         cluster_col = f"{self.tool}_{self.knn}"
         self.adata.obs[cluster_col] = self.adata.obs['cluster'].astype("str")
@@ -102,7 +118,10 @@ class Exporting:
 
     def _export_flowsom(self):
         """
-        Export data specific to FlowSOM clustering.
+        Prepare and export results generated with FlowSOM clustering.
+
+        Returns:
+        - None
         """
         del self.adata.obs['cluster']
         self._scale_data()
@@ -111,7 +130,10 @@ class Exporting:
 
     def _handle_umap_runtime(self):
         """
-        Handle exporting when runtime is UMAP.
+        Route exporting logic for dimensionality-reduction-only runs.
+
+        Returns:
+        - None
         """
         self.adata.layers['scaled01'] = self.scaler.fit_transform(self.adata.X)
         self.adata.X = self.adata.layers['scaled01']
@@ -121,7 +143,10 @@ class Exporting:
 
     def _scale_data(self):
         """
-        Scale data using MinMaxScaler and update adata.
+        Apply min-max scaling and store the transformed data in AnnData layers.
+
+        Returns:
+        - None
         """
         self.adata.layers['scaled01'] = self.scaler.fit_transform(self.adata.layers['raw_value'])
         self.adata.X = self.adata.layers['scaled01']
@@ -129,7 +154,10 @@ class Exporting:
 
     def _write_h5ad(self):
         """
-        Write adata to an .h5ad file.
+        Persist the AnnData object to an `.h5ad` file on disk.
+
+        Returns:
+        - None
         """
         if self.tool == "FlowSOM":
             for attr in ['distance_to_bmu', 'metaclustering']:
@@ -140,7 +168,10 @@ class Exporting:
 
     def _remove_intermediate_files(self):
         """
-        Remove temporary files if they exist.
+        Delete known temporary CSV files created during exporting.
+
+        Returns:
+        - None
         """
         try:
             os.remove(os.path.join(self.output_folder, "tmp.csv"))
@@ -150,7 +181,10 @@ class Exporting:
 
     def _remove_tmp_file(self):
         """
-        Check if tmp.csv exists in the output folder and remove it if it does.
+        Remove `tmp.csv` from the output directory when present.
+
+        Returns:
+        - None
         """
         tmp_file_path = os.path.join(self.output_folder, "tmp.csv")
         if os.path.exists(tmp_file_path):
@@ -160,7 +194,10 @@ class Exporting:
 
     def _cleanup_files(self):
         """
-        Clean up intermediate and concatenated files.
+        Finalize exporting by removing temporary and concatenated output files.
+
+        Returns:
+        - None
         """
         # Check and remove tmp.csv if it exists
         self._remove_tmp_file()

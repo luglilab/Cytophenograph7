@@ -16,7 +16,13 @@ class CustomFormatter(logging.Formatter):
 
     def format(self, record):
         """
-        Format log messages according to their severity level.
+        Format a log record by applying the severity-specific prefix.
+
+        Parameters:
+        - record: logging.LogRecord, the log record instance to format.
+
+        Returns:
+        - str: The formatted log message.
         """
         log_fmt = self.FORMATS.get(record.levelno, self.FORMATS['DEFAULT'])
         formatter = logging.Formatter(log_fmt)
@@ -31,10 +37,13 @@ class LoggerSetup:
     @staticmethod
     def setup_logging(level=logging.INFO):
         """
-        Set up logging configuration with a custom formatter.
+        Configure the project-wide logger using the custom formatter.
 
-        :param level: The logging level (default is logging.INFO).
-        :return: A logger instance with the configured settings.
+        Parameters:
+        - level: int, the logging level to apply to the logger.
+
+        Returns:
+        - logging.Logger: The configured logger instance.
         """
         # Create a logger with the specified level
         logger = logging.getLogger(__name__)
