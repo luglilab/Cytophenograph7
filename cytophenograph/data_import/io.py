@@ -1,7 +1,6 @@
 """File IO helpers for data import."""
 
-import glob
-import os
+from pathlib import Path
 from typing import List
 
 import pandas as pd
@@ -13,9 +12,18 @@ class IOMixin:
 
     def import_all_event(self) -> List[str]:
         """Return all files within the input folder matching the requested type."""
-        os.chdir(self.input_folder)
-        pattern = "*.csv" if self.filetype == "CSV" else "*.fcs"
-        return glob.glob(os.path.join(self.input_folder, pattern))
+        folder = Path(self.input_folder).expanduser().resolve()
+        if not folder.exists():
+            raise FileNotFoundError(f"Input folder does not exist: {folder}")
+
+        filetype = str(getattr(self, "filetype", "CSV")).upper()
+        expected_suffix = ".csv" if filetype == "CSV" else ".fcs"
+
+        return sorted(
+            str(path)
+            for path in folder.iterdir()
+            if path.is_file() and path.suffix.lower() == expected_suffix
+        )
 
     def create_df(self, path_csv_file):
         df = pd.read_csv(path_csv_file, header=0)
@@ -39,5 +47,5 @@ class IOMixin:
         return df
 
     def _generate_barcode(self, df, file_path):
-        base_name = os.path.basename(file_path).split(".")[0]
+        base_name = Path(file_path).stem
         return [f"{base_name}_{i}" for i in range(1, df.shape[0] + 1)]
