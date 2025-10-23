@@ -4,7 +4,7 @@ from .data_import import DataImporter
 from .ClusteringClass import Clustering
 from .PrintLogoClass import PrintLogo
 from .GroupingClass import Grouping
-from .ExportingClass import Exporting
+from .data_export import Exporting
 from .LogClass import LoggerSetup
 from .PaletteClass import *
 from .visualization import Visualization
