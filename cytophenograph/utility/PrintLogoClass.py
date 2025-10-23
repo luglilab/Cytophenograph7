@@ -4,7 +4,10 @@ import sys
 class PrintLogo:
     def __init__(self):
         """
-        Initializes the PrintLogo class and logs the ASCII art logo.
+        Initialize the logger and immediately emit the Cytophenograph ASCII logo.
+
+        Returns:
+        - None
         """
         self.log = logging.getLogger(__name__)
         self.log.setLevel(logging.INFO)
@@ -20,7 +23,10 @@ class PrintLogo:
     @staticmethod
     def get_logo():
         """
-        Returns the ASCII art logo as a string.
+        Provide the Cytophenograph ASCII logo.
+
+        Returns:
+        - str: The ASCII art logo used in CLI output.
         """
         return """
                 _____      _              _                                            _      __      ________ 

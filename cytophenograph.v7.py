@@ -12,9 +12,10 @@ warnings.simplefilter("ignore", category=DeprecationWarning)
 
 def parse_arguments():
     """
-    Parse command line arguments.
+    Parse and validate Cytophenograph command-line arguments.
 
-    :return: Parsed arguments.
+    Returns:
+    - tuple: A tuple containing the parsed options namespace and the remaining positional arguments.
     """
     parser = optparse.OptionParser(
         usage='python ./Cytophenograph/cytophenograph.v7.py [options]',
@@ -92,6 +93,12 @@ def parse_arguments():
 
 
 def main():
+    """
+    Execute the Cytophenograph CLI workflow using the provided command-line arguments.
+
+    Returns:
+    - None
+    """
     # Set up the logger using LoggerSetup from ClassLog
     logger = LoggerSetup.setup_logging()
     PrintLogo()  # Display the ASCII art logo

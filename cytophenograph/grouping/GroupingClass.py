@@ -19,6 +19,20 @@ warnings.simplefilter("ignore", category=DeprecationWarning)
 
 class Grouping:
     def __init__(self, adata, output_folder, tool, listfeature, analysis_name, runtime):
+        """
+        Initialize the grouping workflow with the core AnnData object and metadata.
+
+        Parameters:
+        - adata: AnnData, the annotated dataset containing clustering results.
+        - output_folder: str, the base directory for grouped exports and plots.
+        - tool: str, the clustering tool name to annotate outputs.
+        - listfeature: list[str], the observation columns to summarize in reports.
+        - analysis_name: str, the identifier used for file naming.
+        - runtime: str, the pipeline runtime mode controlling available outputs.
+
+        Returns:
+        - None
+        """
         self.adata = adata
         self.output_folder = output_folder
         self.tool = tool
@@ -31,11 +45,10 @@ class Grouping:
 
     def rungrouping(self):
         """
-        Executes the grouping by cluster and grouping by sample methods sequentially.
+        Execute cluster- and sample-level grouping workflows in sequence.
 
-        This function serves as a wrapper to perform both groupbycluster and groupbysample
-        methods in a single call. It ensures that data is grouped and exported based on
-        clusters and samples, using the specifications defined in the respective methods.
+        Returns:
+        - None
         """
         self.log.info("Starting grouping process...")
 
@@ -49,6 +62,15 @@ class Grouping:
         self.groupbysample()
 
     def createdir(self, path):
+        """
+        Create a directory if it does not already exist.
+
+        Parameters:
+        - path: str, the directory path to ensure.
+
+        Returns:
+        - None
+        """
         if not os.path.exists(path):
             os.makedirs(path)
 
@@ -77,7 +99,10 @@ class Grouping:
 
     def groupbycluster(self):
         """
-        Groups data by cluster and exports each cluster's data to CSV and FCS files in separate subfolders.
+        Group events by cluster and export each subset to dedicated CSV and FCS files.
+
+        Returns:
+        - None
         """
         # Set up main output directory for clusters
         cluster_output_path = os.path.join(self.output_folder, f"Cluster{self.tool}")
@@ -104,7 +129,10 @@ class Grouping:
 
     def groupbysample(self):
         """
-        Groups data by sample and exports each sample's data to CSV and FCS files in separate subfolders.
+        Group events by sample identifier and export each subset to CSV and FCS files.
+
+        Returns:
+        - None
         """
         # Set up main output directory for samples
         sample_output_path = os.path.join(self.output_folder, f"Sample{self.tool}")
@@ -143,6 +171,12 @@ class Grouping:
             self._export_samples_without_clustering()
 
     def _export_samples_without_clustering(self):
+        """
+        Export per-sample data when clustering results are unavailable.
+
+        Returns:
+        - None
+        """
         unique_filenames = self.adata_original.obs['Sample'].unique()
         sample_output_path = os.path.join(self.output_folder, f"Sample{self.tool}")
         for filename in unique_filenames:
@@ -151,7 +185,10 @@ class Grouping:
 
     def generate_balloon_plot(self):
         """
-        Generates a balloon plot of features with hierarchical clustering if the number of features is > 1 and < 20.
+        Build balloon plots summarizing feature expression per cluster when feasible.
+
+        Returns:
+        - None
         """
         # Check if the number of features meets the criteria
         if not (1 < len(self.listfeature) < 20):
@@ -257,40 +294,13 @@ class Grouping:
 
     def _generate_cluster_frequency_and_count(self, unique_clusters):
         """
-        Generates and exports frequency and count data for specified features across clusters.
+        Summarize cluster-level counts and percentages for each configured feature.
 
-        This method calculates absolute and relative frequencies of observations within clusters
-        for each feature in `self.listfeature`, provided the feature has more than one unique value.
-        Results are saved as Excel files within a directory structure that categorizes data by feature
-        and stores both the absolute counts and percentages.
+        Parameters:
+        - unique_clusters: Sequence[int], the cluster identifiers expected in the results.
 
-        Parameters
-        ----------
-        unique_clusters : list or array-like
-            A list or array containing the unique cluster identifiers to be analyzed. Used to define
-            the range of clusters for indexing the output dataframes.
-
-        Workflow
-        --------
-        1. Initialize empty dataframes `df_absolute` and `df_relative` to store the results.
-        2. Iterate through `self.listfeature` (appending 'Sample' to the list for consistency).
-        3. For each feature:
-           - If it exists in `self.adata.obs` and has more than one unique value:
-             a. Compute absolute and relative counts of observations per cluster.
-             b. Reindex results to match the full range of clusters.
-             c. Create a directory structure for storing the results, organized by feature.
-             d. Save both absolute frequencies and percentages in an Excel file.
-
-        Output
-        ------
-        Excel files in the following structure:
-            - ClusterFrequency[Tool]/[Feature]/[Feature]_ClusterData.xlsx
-
-        Notes
-        -----
-        - Absolute counts are calculated by counting occurrences of each feature value within each cluster.
-        - Relative frequencies are computed as percentages of total counts within each feature and cluster.
-        - The feature dataframes are aligned to the range of clusters for consistency.
+        Returns:
+        - None
         """
         df_absolute = pd.DataFrame(index=range(min(unique_clusters), max(unique_clusters) + 1))
         df_relative = pd.DataFrame(index=df_absolute.index)
