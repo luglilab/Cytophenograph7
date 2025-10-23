@@ -26,7 +26,7 @@ class TrajectoryViz(TrajectoryBase):
         if n_components is None:
             n_components = min(3, self.adata.obsm[self.dimensionality_reduction].shape[1])
         if n_components not in [2, 3]:
-            raise ValueError("n_components should be 2 or 3")
+            raise self.log.error("n_components should be 2 or 3")
 
         epg = self.adata.uns['epg'] if key_graph == 'epg' else self.adata.uns[key_graph.split('_')[0] + '_epg']
         flat_tree = self.adata.uns['flat_tree'] if key_graph == 'epg' else self.adata.uns[key_graph.split('_')[0] + '_flat_tree']
@@ -148,13 +148,13 @@ class TrajectoryViz(TrajectoryBase):
                 dict_ann[ann] = pd.Series(vec, index=self.adata.obs_names, name=ann)
                 use_turbo = True
             else:
-                raise ValueError(f"'{ann}' not found in obs or var.")
+                raise self.log.error(f"'{ann}' not found in obs or var.")
 
         # ---- Root & preference handling ----
         flat_tree = self.adata.uns['flat_tree']
         label_to_node = {v: k for k, v in nx.get_node_attributes(flat_tree, 'label').items()}
         if root not in label_to_node:
-            raise ValueError(f"There is no root '{root}'")
+            raise self.log.error(f"There is no root '{root}'")
         preference_nodes = [label_to_node[x] for x in preference] if preference else None
 
         # ---- Legend order for categorical features ----
@@ -163,7 +163,7 @@ class TrajectoryViz(TrajectoryBase):
             legend_order[ann_] = sorted(legend_order[ann_], key=lambda x: int(x) if str(x).isdigit() else str(x))
         if fig_legend_order:
             if not isinstance(fig_legend_order, dict):
-                raise TypeError("`fig_legend_order` must be a dict")
+                raise self.log.error("`fig_legend_order` must be a dict")
             for ann_, order_ in fig_legend_order.items():
                 if ann_ in legend_order:
                     legend_order[ann_] = order_
@@ -331,7 +331,7 @@ class TrajectoryViz(TrajectoryBase):
         for ann in color:
             if ann in self.adata.obs.columns: dict_ann[ann] = self.adata.obs[ann]
             elif ann in self.adata.var_names: dict_ann[ann] = self.adata.obs_vector(ann); use_turbo = True
-            else: raise ValueError(f"'{ann}' not found in obs or var.")
+            else: raise self.log.error(f"'{ann}' not found in obs or var.")
 
         self.add_flat_tree_node_pos()
         flat_tree = self.adata.uns['flat_tree']
@@ -351,7 +351,7 @@ class TrajectoryViz(TrajectoryBase):
         legend_order = {ann: sorted(np.unique(df_plot_shuf[ann]), key=lambda x: int(x) if str(x).isdigit() else str(x))
                         for ann in color if is_string_dtype(df_plot_shuf[ann])}
         if fig_legend_order:
-            if not isinstance(fig_legend_order, dict): raise TypeError("`fig_legend_order` must be a dict")
+            if not isinstance(fig_legend_order, dict): raise self.log.error("`fig_legend_order` must be a dict")
             for ann in fig_legend_order:
                 if ann in legend_order: legend_order[ann] = fig_legend_order[ann]
 
@@ -450,7 +450,8 @@ class TrajectoryViz(TrajectoryBase):
         for ann in color:
             if ann in self.adata.obs.columns: dict_ann[ann] = self.adata.obs[ann]
             elif ann in self.adata.var_names: dict_ann[ann] = self.adata.obs_vector(ann)
-            else: raise ValueError(f"'{ann}' not found in obs or var.")
+            else:
+                raise self.log.error(f"'{ann}' not found in obs or var.")
 
         flat_tree = self.adata.uns['flat_tree']
         ft_node_label = nx.get_node_attributes(flat_tree, 'label')
@@ -471,7 +472,8 @@ class TrajectoryViz(TrajectoryBase):
         df_plot_shuf = df_plot.sample(frac=1, random_state=100)
         legend_order = {ann: np.unique(df_plot_shuf[ann]) for ann in color if is_string_dtype(df_plot_shuf[ann])}
         if fig_legend_order:
-            if not isinstance(fig_legend_order, dict): raise TypeError("`fig_legend_order` must be a dictionary")
+            if not isinstance(fig_legend_order, dict):
+                raise self.log.error("`fig_legend_order` must be a dictionary")
             for ann in fig_legend_order:
                 if ann in legend_order: legend_order[ann] = fig_legend_order[ann]
 
