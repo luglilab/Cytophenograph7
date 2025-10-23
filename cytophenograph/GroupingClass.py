@@ -1,7 +1,7 @@
 import os
 import pandas as pd
 import fcsy
-from .LogClass import LoggerSetup
+from .utility.LogClass import LoggerSetup
 import warnings
 import matplotlib.pyplot as plt
 import seaborn as sns

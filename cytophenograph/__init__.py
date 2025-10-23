@@ -2,11 +2,11 @@
 
 from .data_import import DataImporter
 from .ClusteringClass import Clustering
-from .PrintLogoClass import PrintLogo
+from .utility.PrintLogoClass import PrintLogo
 from .GroupingClass import Grouping
 from .ExportingClass import Exporting
-from .LogClass import LoggerSetup
-from .PaletteClass import *
+from .utility.LogClass import LoggerSetup
+from .utility.PaletteClass import *
 from .visualization import Visualization
 from .trajectory import StreamTrajectory
 
