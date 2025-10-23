@@ -12,10 +12,12 @@ class ClusteringUtilityMixin:
     """Shared helper methods for :class:`~cytophenograph.clustering.Clustering`."""
 
     def _createdir(self, directory):
+        """Create ``directory`` (and parents) if it does not yet exist."""
         if directory and not os.path.exists(directory):
             os.makedirs(directory, exist_ok=True)
 
     def _log_markers(self):
+        """Emit logging statements summarising included and excluded markers."""
         if self.markertoinclude:
             self.log.info(f"Markers used for {self.method.capitalize()} clustering:")
             for marker in self.markertoinclude:
@@ -64,6 +66,7 @@ class ClusteringUtilityMixin:
         sc.pp.pca(self.adata, n_comps=len(self.adata.var.index) - 1)
 
     def _run_dimensionality_reduction(self):
+        """Compute the configured dimensionality-reduction embedding for ``adata``."""
         method = self.dimensionality_reduction.lower()
         if method == "umap":
             self.log.info("Running UMAP dimensionality reduction.")
@@ -112,4 +115,5 @@ class ClusteringUtilityMixin:
 
     @staticmethod
     def _to_dense(X):
+        """Return a dense NumPy array regardless of whether ``X`` is sparse."""
         return X.toarray() if sparse.issparse(X) else X

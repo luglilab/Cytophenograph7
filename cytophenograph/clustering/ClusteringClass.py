@@ -27,6 +27,7 @@ class Clustering(ClusteringUtilityMixin, ClusteringAlgorithmsMixin, ClusteringEx
         markertoinclude, marker_array, dimensionality_reduction="UMAP",
         MN_ratio=0.5, FP_ratio=2.0, spread=1.0, mindist=0.5
     ):
+        """Initialise a clustering run with configuration, datasets and parameters."""
         self.adata = adata
         self.output_folder = output_folder
         self.method = method
@@ -79,6 +80,7 @@ class Clustering(ClusteringUtilityMixin, ClusteringAlgorithmsMixin, ClusteringEx
         return self.adata
 
     def _execute_clustering(self):
+        """Dispatch to the selected clustering backend based on ``self.method``."""
         method_name = self.method.lower()
         if method_name == 'phenograph':
             self._run_phenograph()
