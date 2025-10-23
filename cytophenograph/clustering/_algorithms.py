@@ -8,6 +8,7 @@ class ClusteringAlgorithmsMixin:
     """Specialised clustering algorithm runners."""
 
     def _run_phenograph(self):
+        """Execute the Phenograph algorithm and populate ``self.communities``."""
         self.log.info("Running Phenograph clustering.")
         n_cells = self.adata.n_obs
         k = int(self.k_coef)
@@ -27,6 +28,7 @@ class ClusteringAlgorithmsMixin:
         )
 
     def _run_flowsom(self):
+        """Run FlowSOM on the current data matrix and store cluster labels."""
         self.log.info("Running FlowSOM clustering.")
         try:
             fsom = fs.FlowSOM(
@@ -42,6 +44,7 @@ class ClusteringAlgorithmsMixin:
             raise
 
     def _run_via(self):
+        """Apply the VIA algorithm and capture resulting cluster assignments."""
         self.log.info("Running VIA clustering.")
         try:
             process = via.VIA(
