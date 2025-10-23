@@ -1,7 +1,7 @@
 # cytophenograph/__init__.py
 
 from .data_import import DataImporter
-from .ClusteringClass import Clustering
+from .clustering.ClusteringClass import Clustering
 from .utility.PrintLogoClass import PrintLogo
 from .grouping.GroupingClass import Grouping
 from .data_export import Exporting
