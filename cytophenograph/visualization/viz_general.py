@@ -5,22 +5,35 @@ import seaborn as sns
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 import scanpy as sc
+from pandas.api.types import is_categorical_dtype
 from matplotlib.backends.backend_pdf import PdfPages
+import math
 
 class VizGeneral:
+
     def plot_dotplot(self):
+
         mpl.rcParams.update({"grid.linestyle": ""})
         dot_folder = os.path.join(self.output_folder, "Dotplot")
         self.createdir(dot_folder)
-        for feature in ["Condition", "EXP", "pheno_leiden"]:
-            if feature not in self.adata.obs.columns:
+        for feature in self.adata.obs.columns:
+            col = self.adata.obs[feature]
+            if not is_categorical_dtype(col):
+                continue
+            n_cat = len(col.cat.categories)
+            if not (1 < n_cat < 12):
                 continue
             fig, ax = plt.subplots(1, 1, figsize=(10, 8))
             sc.pl.dotplot(
-                self.adata, self.adata.var_names, groupby=feature,
-                expression_cutoff=0.5, standard_scale="var",
-                layer="scaled01", colorbar_title="MFI",
-                dendrogram=True, ax=ax
+                self.adata,
+                self.adata.var_names,
+                groupby=feature,
+                expression_cutoff=0.5,
+                standard_scale="var",
+                layer="scaled01",
+                colorbar_title="MFI",
+                dendrogram=True,
+                ax=ax,
             )
             plt.tight_layout()
             outp = os.path.join(dot_folder, f"Dotplot_{feature}.pdf")
@@ -33,9 +46,7 @@ class VizGeneral:
         sample_col="Sample",
         outdir_name="BOXPLOT_FREQUENCY",
         min_levels=2,
-        max_levels=6,
-        dpi=300,
-    ):
+        max_levels=6,dpi=300):
         mpl.rcParams.update({"grid.linestyle": ""})
         for needed in (cell_type_col, sample_col):
             if needed not in self.adata.obs.columns:
@@ -86,7 +97,6 @@ class VizGeneral:
             mask = feat_series.notna()
             if mask.sum() == 0:
                 continue
-
             props_use = props.loc[mask]
             feat_use = feat_series.loc[mask]
 
@@ -99,11 +109,9 @@ class VizGeneral:
             )
             if long.empty:
                 continue
-
             n_ct = props_use.shape[1]
             fig_w = min(max(8, 0.6 * n_ct), 24)
             fig_h = 5
-
             plt.figure(figsize=(fig_w, fig_h))
             order = self._natural_sort_labels(props_use.columns.astype(str))
             ax = sns.boxplot(
@@ -145,29 +153,59 @@ class VizGeneral:
         density_plot_folder = os.path.join(self.output_folder, "Density_plot")
         self.createdir(density_plot_folder)
         sc.settings.figdir = density_plot_folder
-        for feature in self.feattoplot:
-            if feature in {"cluster", "Sample"} or self.adata.obs[feature].nunique() <= 1:
+
+        # number of markers (genes)
+        num_plots = len(self.adata.var_names)
+        col_wrap = math.ceil(math.sqrt(num_plots))
+
+        # loop over obs columns and make one plot per valid categorical feature
+        for feature in self.adata.obs.columns:
+            col = self.adata.obs[feature]
+
+            # 1) must be categorical
+            if not is_categorical_dtype(col):
                 continue
-            df = pd.DataFrame(self.adata.X, columns=self.adata.var_names)
-            df[feature] = self.adata.obs[feature].astype(str).values
-            num_vars = len(self.adata.var_names)
-            cols = 5
-            rows = int(np.ceil((num_vars + 1) / cols))
-            fig, axes = plt.subplots(nrows=rows, ncols=cols, figsize=(cols*3, rows*3), constrained_layout=True)
-            axes = axes.flatten()
-            pal = sns.color_palette(n_colors=len(df[feature].unique()))
-            for i, var in enumerate(self.adata.var_names):
-                sns.kdeplot(data=df, x=var, hue=feature, palette=pal, common_norm=False,
-                            fill=True, alpha=0.3, ax=axes[i])
-                axes[i].set_title(var, fontsize=10)
-                axes[i].set_xlabel(""); axes[i].set_ylabel("")
-                axes[i].legend_.remove()
-                axes[i].grid(False)
-                axes[i].tick_params(axis="both", which="major", labelsize=7)
-                axes[i].tick_params(axis="both", which="minor", labelsize=5)
-            for i in range(len(axes)):
-                if i > num_vars:
-                    axes[i].axis("off")
-            with PdfPages(os.path.join(density_plot_folder, f"DensityPlot_{feature}.pdf")) as pdf:
-                pdf.savefig(fig, bbox_inches="tight")
-                plt.close()
+
+            # 2) number of categories between 2 and 11
+            n_cat = len(col.cat.categories)
+            if not (1 < n_cat < 12):
+                continue
+
+            # build data frame for this feature only
+            data_plot = self.adata[:, self.adata.var_names].to_df(layer="raw_value")
+            data_plot[feature] = col
+
+            # keep only numeric marker columns as value_vars
+            numeric_markers = data_plot.select_dtypes(include=[np.number]).columns
+
+            data_plot_melt = data_plot.melt(
+                id_vars=feature,
+                value_vars=numeric_markers,
+                var_name="variable",
+                value_name="value",
+            )
+
+            g = sns.FacetGrid(
+                data_plot_melt,
+                col="variable",
+                hue=feature,
+                col_wrap=col_wrap,
+                sharey=False,
+                sharex=False,
+            )
+            g.map(sns.kdeplot, "value", fill=True)
+            g.set_titles("{col_name}")
+            g.set(yticks=[])
+            g.set_axis_labels("", "")
+            g.add_legend(
+                bbox_to_anchor=(0.5, -0.05),  # center bottom
+                loc="lower center",
+                ncol=min(6, n_cat)  # multi-column legend (optional)
+            )
+            g.fig.text(0, 0.5, "Density", va="center", ha="center", rotation="vertical")
+            g.fig.tight_layout()
+
+            out_file = os.path.join(density_plot_folder, f"DensityPlot_{feature}.pdf")
+            g.savefig(out_file)
+
+

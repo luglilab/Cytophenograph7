@@ -65,7 +65,7 @@ def parse_arguments():
                       dest="dimensionality_reduction", default="UMAP",
                       help='Dimensionality reduction method: [UMAP, PaCMAP]. Default: UMAP')
     parser.add_option('-T', action="store_true", dest="trajectory_analysis", default=False,
-                      help="Perform trajectory analysis using StreamTrajectory. Default: False.")
+                      help="Perform trajectory analysis. Default: False.")
     parser.add_option('--remove_outliers', action="store_true", dest="remove_outliers", default=False,
                       help="Remove outliers from data. Default: False.")
     parser.add_option('--group_features', action="store", dest="group_features", type="str",
