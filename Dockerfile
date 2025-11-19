@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # ---- Base image with Miniconda ----
 FROM continuumio/miniconda3
 
@@ -6,8 +7,15 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends git g++ && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Repo (optional – keep if you want it inside the container)
-RUN git clone https://github.com/luglilab/Cytophenograph7/Cytophenograph7
+# ===== Clone private GitHub repo using a token (passed at build time) =====
+# DO NOT hard-code the token here.
+ARG GIT_TOKEN
+
+# Configure git to use the token for GitHub HTTPS URLs
+RUN git config --global url."https://x-access-token:${GIT_TOKEN}@github.com/".insteadOf "https://github.com/"
+
+# Clone your private repo
+RUN git clone https://github.com/luglilab/Cytophenograph7.git /Cytophenograph7
 WORKDIR /Cytophenograph7
 
 # Use bash + conda
@@ -15,7 +23,7 @@ SHELL ["/bin/bash", "--login", "-c"]
 
 # ---- Conda channels (strict priority, order per script) ----
 RUN conda config --add channels defaults && \
-    conda config --add channels bioconda && \zzzz
+    conda config --add channels bioconda && \
     conda config --add channels conda-forge && \
     conda config --set channel_priority strict
 
@@ -49,10 +57,9 @@ RUN conda run -n Cytophenograph7.1 pip install jupyterlab ipykernel && \
 # Expose Jupyter default port
 EXPOSE 8888
 
-# Default working dir for notebooks (change if you prefer)
+# Default working dir for notebooks
 WORKDIR /workspace
 RUN mkdir -p /workspace && chown -R root:root /workspace
 
 # ---- Launch JupyterLab in the Cytophenograph7.1 env on container start ----
-# - No browser, no token, allow root (container), bind to all interfaces
 ENTRYPOINT ["bash", "-lc", "conda run -n Cytophenograph7.1 jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --NotebookApp.token='' --NotebookApp.password='' --allow-root --NotebookApp.notebook_dir=/workspace"]
