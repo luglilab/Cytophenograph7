@@ -244,23 +244,17 @@ class VizEmbeddings:
         """
         if self.runtime not in ["Full", "UMAP"]:
             return
-
         self.setup_embedding_directories()
-
         # dot size already set in __init__, but can be changed here if needed
         self.dotsize = 30
-
         # categorical features, grouped panels, continuous expression
         self.plot_features()
         self.plot_feature_groups()
         self.scale_data()
         self.plot_expression_layer("scaled01")
-
         # cluster palette
         n = int(self.adata.obs["pheno_leiden"].nunique())
-
         self.umap_palette = self._categorical_palette(n, kind="cluster")
-
         if self.runtime == "Full":
             self.plot_umap_cluster()
 
@@ -295,6 +289,7 @@ class VizEmbeddings:
             show=False,
             frameon=False,
             # s=self.dotsize,
+            legend_fontsize='x-small',
             save=f"_{self.tool}_cluster_legend_on_data_{basis}.pdf",
         )
 
@@ -310,7 +305,8 @@ class VizEmbeddings:
             legend_loc="on data",
             title=basis,
             palette=self.umap_palette,
-            s=50,
+            # s=50,
+            legend_fontsize='x-small',
             save=f"{self.tool}_cluster_legend_on_data.svg",
         )
 

@@ -22,7 +22,7 @@ class VizGeneral:
             n_cat = len(col.cat.categories)
             if not (1 < n_cat < 12):
                 continue
-            fig, ax = plt.subplots(1, 1, figsize=(5, 8))
+            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             sc.pl.dotplot(
                 self.adata,
                 self.adata.var_names,
@@ -212,6 +212,8 @@ class VizGeneral:
 
             out_file = os.path.join(density_plot_folder, f"DensityPlot_{feature}.pdf")
             g.savefig(out_file)
+
+
 
 
 
