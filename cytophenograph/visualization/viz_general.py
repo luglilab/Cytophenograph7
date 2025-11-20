@@ -12,7 +12,6 @@ import math
 class VizGeneral:
 
     def plot_dotplot(self):
-
         mpl.rcParams.update({"grid.linestyle": ""})
         dot_folder = os.path.join(self.output_folder, "Dotplot")
         self.createdir(dot_folder)
@@ -23,7 +22,7 @@ class VizGeneral:
             n_cat = len(col.cat.categories)
             if not (1 < n_cat < 12):
                 continue
-            fig, ax = plt.subplots(1, 1, figsize=(10, 8))
+            fig, ax = plt.subplots(1, 1, figsize=(5, 8))
             sc.pl.dotplot(
                 self.adata,
                 self.adata.var_names,
@@ -50,7 +49,7 @@ class VizGeneral:
         mpl.rcParams.update({"grid.linestyle": ""})
         for needed in (cell_type_col, sample_col):
             if needed not in self.adata.obs.columns:
-                raise KeyError(f"`{needed}` not found in adata.obs")
+                self.log.error(f"`{needed}` not found in adata.obs")
 
         self.BOXPLOT_folder = os.path.join(self.output_folder, outdir_name)
         self.createdir(self.BOXPLOT_folder)
@@ -64,7 +63,7 @@ class VizGeneral:
             .groupby(["__sm", "__ct"]).size().unstack(fill_value=0)
         )
         if counts.shape[0] == 0 or counts.shape[1] == 0:
-            raise ValueError("Empty counts table—check your 'cell_type_col' and 'sample_col'.")
+            self.log.error("Empty counts table—check your 'cell_type_col' and 'sample_col'.")
 
         props = counts.div(counts.sum(axis=1), axis=0)
 
@@ -133,21 +132,21 @@ class VizGeneral:
             plt.savefig(out_pdf, dpi=dpi, bbox_inches="tight")
             plt.close()
 
-    def remove_string_from_pdf_names(self):
-        if self.runtime == "UMAP":
-            folders = [getattr(self, "PACMAP_subfolder", None), getattr(self, "PACMAP_subfolder2", None)]
-        else:
-            folders = [getattr(self, "subfolder3", None),
-                       getattr(self, "PACMAP_subfolder", None),
-                       getattr(self, "PACMAP_subfolder2", None)]
-        for folder_path in folders:
-            if not folder_path or not os.path.isdir(folder_path):
-                continue
-            for filename in os.listdir(folder_path):
-                if filename.endswith(".pdf") and "umap" in filename:
-                    oldp = os.path.join(folder_path, filename)
-                    newp = os.path.join(folder_path, filename.replace("umap", ""))
-                    os.rename(oldp, newp)
+    # def remove_string_from_pdf_names(self):
+    #     if self.runtime == "UMAP":
+    #         folders = [getattr(self, "PACMAP_subfolder", None), getattr(self, "PACMAP_subfolder2", None)]
+    #     else:
+    #         folders = [getattr(self, "subfolder3", None),
+    #                    getattr(self, "PACMAP_subfolder", None),
+    #                    getattr(self, "PACMAP_subfolder2", None)]
+    #     for folder_path in folders:
+    #         if not folder_path or not os.path.isdir(folder_path):
+    #             continue
+    #         for filename in os.listdir(folder_path):
+    #             if filename.endswith(".pdf") and "umap" in filename:
+    #                 oldp = os.path.join(folder_path, filename)
+    #                 newp = os.path.join(folder_path, filename.replace("umap", ""))
+    #                 os.rename(oldp, newp)
 
     def save_all_density_plot(self):
         density_plot_folder = os.path.join(self.output_folder, "Density_plot")
@@ -171,6 +170,11 @@ class VizGeneral:
             if not (1 < n_cat < 12):
                 continue
 
+            # --- NEW: get palette for this feature's categories ----------------
+            # using the same machinery as UMAP clusters
+            palette = self._categorical_palette(n_cat, kind="cluster")
+            # -------------------------------------------------------------------
+
             # build data frame for this feature only
             data_plot = self.adata[:, self.adata.var_names].to_df(layer="raw_value")
             data_plot[feature] = col
@@ -192,6 +196,7 @@ class VizGeneral:
                 col_wrap=col_wrap,
                 sharey=False,
                 sharex=False,
+                palette=palette,  # <- use your palette here
             )
             g.map(sns.kdeplot, "value", fill=True)
             g.set_titles("{col_name}")
@@ -207,5 +212,6 @@ class VizGeneral:
 
             out_file = os.path.join(density_plot_folder, f"DensityPlot_{feature}.pdf")
             g.savefig(out_file)
+
 
 

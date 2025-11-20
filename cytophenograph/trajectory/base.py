@@ -15,8 +15,9 @@ from scipy import interpolate
 from scipy.signal import savgol_filter
 from statsmodels.nonparametric.smoothers_lowess import lowess
 import elpigraph
-from ..visualization.palettes import get_branch_palette, get_nominal_palette
+from ..visualization.palettes import *
 from ..utility.LogClass import LoggerSetup
+from ..utility.PaletteClass import *
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)
 warnings.simplefilter("ignore", category=DeprecationWarning)
@@ -25,21 +26,26 @@ warnings.simplefilter("ignore", category=DeprecationWarning)
 class TrajectoryBase:
     """Core computations and utilities for trajectory analysis."""
 
-    # ---------- Lifecycle / setup ----------
-    def __init__(self, adata, output_folder, tool, runtime, analysis_name, feattoplot):
+    def __init__(self, adata, output_folder, tool, runtime,
+                 analysis_name,
+                 feattoplot,
+                 dimensionality_reduction):
         self.adata = adata
         self.output_folder = output_folder
         self.typeclustering = tool
         self.runtime = runtime
         self.analysis_name = analysis_name
-        self.figsize = (7, 7)
-        self.palette = get_nominal_palette(len(self.adata.obs["pheno_leiden"].unique()))
+        self.figsize = (5, 5)
+        self.palette = self._categorical_palette(int(self.adata.obs["pheno_leiden"].nunique()),
+                                                 kind="cluster")
         self.feattoplot = feattoplot
         self.Trajectory_folder = os.path.join(self.output_folder, "Trajectory")
         self.createdir(self.Trajectory_folder)
         self.epg_nodes_pos = None
-        self.dimensionality_reduction = "X_umap"
         self.log = LoggerSetup.setup_logging()
+        self.dimensionality_reduction = dimensionality_reduction
+        self.cluster_palette = None
+
 
     def createdir(self, directory: str):
         if not os.path.exists(directory):
@@ -128,13 +134,14 @@ class TrajectoryBase:
         return flat_tree
 
     def seed_elastic_principal_graph(self, init_nodes_pos=None, init_edges=None, damping=0.75,
-                                     pref_perc=50, n_neighbors=50, nb_pct=None, emb='X_umap'):
-        input_data = self.adata.obsm[emb]
+                                     pref_perc=50, n_neighbors=50, nb_pct=None):
+        input_data = self.adata.obsm[f"X_{self.dimensionality_reduction.lower()}"]
         if nb_pct is not None:
             n_neighbors = int(np.around(input_data.shape[0] * nb_pct))
-        embedding = self.adata.obsm['X_umap']
+        embedding = self.adata.obsm[f"X_{self.dimensionality_reduction.lower()}"]
         clusters = np.array(self.adata.obs['pheno_leiden'])
-        tmp = pd.DataFrame(embedding); tmp['cluster'] = clusters
+        tmp = pd.DataFrame(embedding)
+        tmp['cluster'] = clusters
         init_nodes_pos = tmp.groupby('cluster').mean().values[:, :2]
         self.epg_nodes_pos = init_nodes_pos
         # MST edges
@@ -188,7 +195,7 @@ class TrajectoryBase:
         return dict_branches
 
     def project_cells_to_epg(self):
-        input_data = self.adata.obsm['X_umap']
+        input_data = self.adata.obsm[f"X_{self.dimensionality_reduction.lower()}"]
         epg = self.adata.uns['epg']
         dict_nodes_pos = nx.get_node_attributes(epg, 'pos')
         nodes_pos = np.vstack([dict_nodes_pos[k] for k in dict_nodes_pos.keys()])
@@ -270,7 +277,7 @@ class TrajectoryBase:
             init_edges = np.array(list(epg.edges()))
             if (init_nodes_pos.shape[0] + incr_n_nodes) >= epg_n_nodes:
                 epg_n_nodes = init_nodes_pos.shape[0] + incr_n_nodes
-        input_data = self.adata.obsm[self.dimensionality_reduction]
+        input_data = self.adata.obsm[f"X_{self.dimensionality_reduction.lower()}"]
         pg_obj = elpigraph.computeElasticPrincipalTree(input_data, NumNodes=epg_n_nodes,
                                                        Lambda=epg_lambda, Mu=epg_mu,
                                                        TrimmingRadius=epg_trimmingradius,
@@ -1982,3 +1989,37 @@ class TrajectoryBase:
         for key in ['flat_tree', 'seed_epg', 'seed_flat_tree', 'ori_epg', 'epg_obj', 'ori_epg_obj', 'epg']:
             if key in self.adata.uns:
                 del self.adata.uns[key]
+
+    def _categorical_palette(self, n, *, kind="feature"):
+        """
+        Return a list of n colors for categorical variables.
+
+        Parameters
+        ----------
+        n : int
+            Number of distinct categories.
+        kind : {'feature', 'cluster'}
+            Use 'cluster' for cluster labels, 'feature' for other obs fields.
+        Palette resolution
+        ------------------
+        1. If user provided palette hook (`feature_palette` / `cluster_palette`):
+           - list/array: truncated / repeated to length n
+           - callable: pal(n) -> list of n colors
+        2. Otherwise, fallback to:
+           - sc_color_16  if n <= 16
+           - sc_color_28  if 16 < n <= 28
+           - sc_color_102 if 28 < n <= 102
+           - repeat sc_color_102 if n > 102
+        """
+        # 2) fallback logic using your three palettes
+        if n <= len(sc_color_16):
+            base = sc_color_16
+        elif n <= len(sc_color_28):
+            base = sc_color_28
+        elif n <= len(sc_color_102):
+            base = sc_color_102
+        else:
+            # more categories than we have colors for: repeat the 102-color palette
+            return self._resolve_palette(sc_color_102, n)
+        # just take the first n colors from the chosen base palette
+        return list(base[:n])

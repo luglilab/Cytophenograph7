@@ -22,34 +22,26 @@ class VisualizationBase:
         self.feattoplot = feattoplot
         self.log = LoggerSetup.setup_logging()
         self.dimensionality_reduction = dimensionality_reduction
-
         sc.settings.autoshow = False
-        sc.settings.set_figure_params(dpi=300, facecolor="white", dpi_save=330, figsize=(10, 10))
+        sc.settings.set_figure_params(dpi=300, facecolor="white", dpi_save=330, figsize=(5, 5))
 
     # ---------- Orchestrator ----------
     def runvisualization(self):
-        self.log.warning("PART 3")
 
         # (1) Generate/concatenate + DR (UMAP/PACMAP)
         self.generation_concatenate()
+
         if self.runtime in ["Full", "UMAP"]:
-            if self.dimensionality_reduction == "UMAP":
-                self.plot_umap()
-            else:
-                self.plot_pacmap()
+            self.plot_umap()
 
         # (2) Clustering visualizations
         if self.runtime in ["Full", "Clustering"]:
-            self.matrixplot()
-            self.plot_frequency_combined()
-
+             self.matrixplot()
+             self.plot_frequency_combined()
+        #
         # (3) General visualizations
         self.boxplots_proportions_over_obs()
         self.plot_dotplot()
-
-        if self.runtime in ["Full", "UMAP"]:
-            if self.dimensionality_reduction == "PACMAP":
-                self.remove_string_from_pdf_names()
 
     # ---------- Shared helpers ----------
     def createdir(self, directory):

@@ -1,9 +1,28 @@
 # =============================================================================
 # Color Palettes for Single-Cell Visualization
 # =============================================================================
+# --- 16-color base palette (distinct neighboring colors) ---------------------
+
+sc_color_16 = ["#5470c6",
+               "#91cc75",
+               "#fac858",
+               "#ee6666",
+               "#9a60b4",
+               "#73c0de",
+               "#3ba272",
+               "#fc8452",
+               "#27727b",
+               "#ea7ccc",
+               "#d7504b",
+               "#e87c25",
+               "#b5c334",
+               "#fe8463",
+               "#26c0c0",
+               "#f4e001"]
 
 # --- 28-color base palette (distinct neighboring colors) ---------------------
-sc_color = [
+
+sc_color_28 = [
     "#08519c",  # Blue 1
     "#ff7f0e",  # Orange 1
     "#1f6836",  # Green 1
@@ -25,15 +44,17 @@ sc_color = [
     "#bcbd22",  # Yellow-Green
     "#85b5d3",  # Blue 3
     "#ffa85b",  # Orange 3
-    "#55cc79", "#a49dcb", "#ff4d4d","#b37c71", "#f0b6de","#a6a6a6", "#dedf4d"
-]
+    "#55cc79",
+    "#a49dcb",
+    "#ff4d4d",
+    "#b37c71",
+    "#f0b6de",
+    "#a6a6a6",
+    "#dedf4d"]
 
-# 28-color palette (subset of sc_color)
-palette_28 = sc_color[:28]
+# --- 102-color base palette (distinct neighboring colors) ---------------------
 
-
-# --- Extended palettes (from CET/GODSNOT collection) -------------------------
-cet_g_bw = [
+sc_color_102 = [
     "#FFFF00", "#1CE6FF", "#FF34FF", "#FF4A46", "#008941", "#006FA6",
     "#A30059", "#FFDBE5", "#7A4900", "#0000A6", "#63FFAC", "#B79762",
     "#004D43", "#8FB0FF", "#997D87", "#5A0007", "#809693", "#6A3A4C",
@@ -52,13 +73,6 @@ cet_g_bw = [
     "#72418F", "#BC23FF", "#99ADC0", "#3A2465", "#922329", "#5B4534",
     "#FDE8DC", "#404E55", "#0089A3", "#CB7E98", "#A4E804", "#324E72"
 ]
-
-# Define shorter subsets
-palette_56 = cet_g_bw[:56]
-palette_112 = cet_g_bw[:112]
-
-# --- Optional alias for clarity ----------------------------------------------
-godsnot_102 = cet_g_bw
 
 # =============================================================================
 # End of Palette Definitions

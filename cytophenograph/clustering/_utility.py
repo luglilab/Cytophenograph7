@@ -5,6 +5,7 @@ import pandas as pd
 import scanpy as sc
 import pacmap
 import harmonypy as hm
+import sys
 from scipy import sparse
 
 
@@ -43,7 +44,7 @@ class ClusteringUtilityMixin:
             )
 
         if len(present) == 0:
-            raise ValueError("No valid markers found in adata.var_names. Cannot proceed.")
+            self.log.error("No valid markers found in adata.var_names. Cannot proceed.")
 
         self.adata.var['highly_variable'] = False
         self.adata.var.loc[present, 'highly_variable'] = True
@@ -72,38 +73,48 @@ class ClusteringUtilityMixin:
             self.log.info("Running UMAP dimensionality reduction.")
             sc.pp.neighbors(self.adata, use_rep="X", transformer="pynndescent")
             try:
-                sc.tl.umap(self.adata, min_dist=self.mindist, spread=self.spread, random_state=42)
-            except TypeError as exc:
-                raise ValueError(
-                    f"Unsupported dimensionality reduction method: {self.dimensionality_reduction}"
-                ) from exc
+                sc.tl.umap(self.adata,
+                           min_dist=self.mindist,
+                           spread=self.spread,
+                           random_state=42)
+            except (ValueError, Exception) as e:
+                self.log.error(
+                    f"Dimensionality reduction method: {self.dimensionality_reduction} fail."
+                )
+                sys.exit(1)
         elif method == "pacmap":
             self.log.info("Running PaCMAP dimensionality reduction.")
-            pacmap_reducer = pacmap.PaCMAP(
-                n_components=2,
-                n_neighbors=15,
-                MN_ratio=self.MN_ratio,
-                FP_ratio=self.FP_ratio,
-                distance='euclidean',
-                lr=0.5,
-                num_iters=1000,
-                verbose=False,
-                apply_pca=True,
-                intermediate=False,
-                random_state=42,
-                save_tree=False
-            )
-            self.adata.obsm['X_umap'] = pacmap_reducer.fit_transform(self._to_dense(self.adata.X))
+            try:
+                pacmap_reducer = pacmap.PaCMAP(
+                    n_components=2,
+                    n_neighbors=15,
+                    MN_ratio=self.MN_ratio,
+                    FP_ratio=self.FP_ratio,
+                    distance='euclidean',
+                    lr=0.5,
+                    num_iters=1000,
+                    verbose=False,
+                    apply_pca=True,
+                    intermediate=False,
+                    random_state=42,
+                    save_tree=False
+                )
+                self.adata.obsm['X_pacmap'] = pacmap_reducer.fit_transform(self._to_dense(self.adata.X))
+            except (ValueError, Exception) as e:
+                self.log.error(
+                    f"Dimensionality reduction method: {self.dimensionality_reduction} fail."
+                )
+                sys.exit(1)
         else:
-            raise ValueError(f"Unsupported dimensionality reduction method: {self.dimensionality_reduction}")
+            self.log.error(f"Unsupported dimensionality reduction method: {self.dimensionality_reduction}")
 
     def _update_results(self):
         """Write clustering + DR back to both adata and backup."""
         if self.runtime in ['Full', 'Clustering']:
             if self.communities is None:
-                raise RuntimeError("Clustering did not run or returned no labels.")
+                self.log.error("Clustering did not run or returned no labels.")
             if len(self.communities) != self.adata.n_obs:
-                raise ValueError("Length of communities does not match number of observations.")
+                self.log.error("Length of communities does not match number of observations.")
             cluster_categories = pd.Categorical(self.communities)
             for key in ['pheno_leiden', 'cluster']:
                 self.adata.obs[key] = cluster_categories

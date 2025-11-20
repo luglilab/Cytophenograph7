@@ -53,11 +53,9 @@ class Clustering(ClusteringUtilityMixin, ClusteringAlgorithmsMixin, ClusteringEx
         self.FP_ratio = FP_ratio
         self.spread = spread
         self.mindist = mindist
-
         self.adataback = None
         self.communities = None
         self.new_adata = None
-
         self._createdir(self.output_folder)
 
     def runclustering(self):
@@ -89,4 +87,4 @@ class Clustering(ClusteringUtilityMixin, ClusteringAlgorithmsMixin, ClusteringEx
         elif method_name == 'via':
             self._run_via()
         else:
-            raise ValueError(f"Unsupported clustering method: {self.method}")
+            self.log.error(f"Unsupported clustering method: {self.method}")

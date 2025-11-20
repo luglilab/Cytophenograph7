@@ -2,7 +2,7 @@ import sys
 import optparse
 import os
 import warnings
-from cytophenograph import *  # if you need palettes
+from cytophenograph import *
 from cytophenograph.visualization import Visualization
 import traceback
 warnings.simplefilter("ignore", category=UserWarning)
@@ -13,7 +13,6 @@ warnings.simplefilter("ignore", category=DeprecationWarning)
 def parse_arguments():
     """
     Parse and validate Cytophenograph command-line arguments.
-
     Returns:
     - tuple: A tuple containing the parsed options namespace and the remaining positional arguments.
     """
@@ -42,7 +41,7 @@ def parse_arguments():
                       help='Number of events for downsampling.')
     parser.add_option('-i', action="store", dest="input_folder", help='Absolute path of folder with CSV files.')
     parser.add_option('-k', action="store", dest="kmeancoef", default='30', type='string',
-                      help='Number of nearest neighbors for Phenograph. Default: 30')
+                      help='Number of nearest neighbors for Phenograph. Default: 30. [Phenograph]')
     parser.add_option('-l', action="store", dest="fileformat", choices=['CSV', 'FCS'], default='CSV',
                       type='choice', help='Format of input files. Default: CSV')
     parser.add_option('-m', action="store", dest="markerlist",
@@ -56,9 +55,9 @@ def parse_arguments():
                       default="Full", help='Runtime option: [Full, UMAP, Clustering].')
     parser.add_option('-t', action="store", dest="thread", type=int, default=1, help='Number of jobs.')
     parser.add_option('-w', action="store", dest="knn", default=30, type=int,
-                      help='Number of K-Nearest Neighbors for VIA. Range: 5-100. Default: 30')
+                      help='Number of K-Nearest Neighbors for VIA. Range: 5-100. Default: 30 [VIA]')
     parser.add_option('-y', action="store", dest="maxclus", default=31, type=int,
-                      help='Exact number of clusters for meta-clustering. Max: 31.')
+                      help='Exact number of clusters for meta-clustering. Max: 31. [FlowSOM]')
     parser.add_option('-z', action="store", dest="resolution", default=1.0, type=float,
                       help='Resolution for VIA clustering. Range: 0.2-1.5. Default: 1.0')
     parser.add_option('--dimensionality_reduction', type='choice', choices=['UMAP', 'PaCMAP'],
@@ -95,14 +94,12 @@ def parse_arguments():
 def main():
     """
     Execute the Cytophenograph CLI workflow using the provided command-line arguments.
-
     Returns:
     - None
     """
     # Set up the logger using LoggerSetup from ClassLog
     logger = LoggerSetup.setup_logging()
     PrintLogo()  # Display the ASCII art logo
-
     options, args = parse_arguments()
     DictInfo = dict()
     try:
@@ -181,7 +178,8 @@ def main():
                 tool=options.clustering,
                 analysis_name=options.analysis_name,
                 listfeature=DictInfo["featuresplotted"],
-                runtime=options.runtime
+                runtime=options.runtime,
+                dimensionality_reduction=options.dimensionality_reduction
             )
             grouping.rungrouping()
 
@@ -206,8 +204,8 @@ def main():
                 tool='Phenograph',
                 runtime=options.runtime,
                 analysis_name=options.analysis_name,
-                feattoplot=DictInfo["featuresplotted"]
-            )
+                feattoplot=DictInfo["featuresplotted"],
+                dimensionality_reduction=options.dimensionality_reduction)
             trajectory.subset_adata_by_cluster()
             trajectory.seed_elastic_principal_graph()
             trajectory.elastic_principal_graph()

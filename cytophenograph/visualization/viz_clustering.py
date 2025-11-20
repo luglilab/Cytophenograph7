@@ -6,6 +6,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 import marsilea as ma
 import marsilea.plotter as mp
+
 class VizClustering:
     # ---- small helper in case it's missing elsewhere ----
     def createdir(self, path: str):
@@ -53,12 +54,6 @@ class VizClustering:
         """
         if getattr(self, "runtime", None) == "UMAP":
             return
-
-        # External plotting libs (as used in your original code)
-        # mp: module providing Labels and StackBar
-        # ma: module providing ClusterBoard
-        # They must already be imported/available in your environment.
-        # from your_plot_pkg import mp, ma
 
         # --- Config ---
         mpl.rcParams.update({"grid.linestyle": ""})
@@ -111,12 +106,13 @@ class VizClustering:
             for i, col in enumerate(df_columns.astype(str)):
                 colors.append(mapping.get(col, mpl.colors.rgb2hex(cmap(i % cmap.N))))
             return colors
+
         # --- Setup output ---
         self.FREQUENCY_folder = os.path.join(self.output_folder, "BARPLOT_FREQUENCY")
         self.createdir(self.FREQUENCY_folder)
         # --- Basic checks ---
         if groupby not in self.adata.obs.columns:
-            raise ValueError(f"`{groupby}` not found in adata.obs.")
+            self.log.error(f"`{groupby}` not found in adata.obs.")
         self.adata.obs[groupby] = _ensure_category(self.adata.obs[groupby])
         # Choose features: respect self.feattoplot if provided; otherwise all obs columns except groupby
         all_features = [c for c in self.adata.obs.columns if c != groupby]

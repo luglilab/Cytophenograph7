@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon
 import networkx as nx
 from pandas.api.types import is_string_dtype, is_numeric_dtype
-from cytophenograph.visualization.palettes import build_palette_mapping
+# from cytophenograph.visualization.palettes import build_palette_mapping
 import seaborn as sns
 from .base import TrajectoryBase  # for type clarity
 from sklearn.preprocessing import MinMaxScaler
@@ -71,7 +71,8 @@ class TrajectoryViz(TrajectoryBase):
             os.makedirs(out, exist_ok=True)
             self.adata.obs['pheno_leiden'] = self.adata.obs['pheno_leiden'].astype(int).astype(str)
             pheno_order = sorted(self.adata.obs['pheno_leiden'].unique(), key=int)
-            self.adata.obs['pheno_leiden'] = pd.Categorical(self.adata.obs['pheno_leiden'], categories=pheno_order, ordered=True)
+            self.adata.obs['pheno_leiden'] = pd.Categorical(self.adata.obs['pheno_leiden'], categories=pheno_order,
+                                                            ordered=True)
 
             self.plot_stream(root=root, color=['pheno_leiden'],
                              fig_path=out, fig_name=f"{self.analysis_name}_S{root[-1]}_{self.typeclustering}.pdf")
