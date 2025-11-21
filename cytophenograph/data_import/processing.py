@@ -178,7 +178,7 @@ class ProcessingMixin:
                     self.adata.obs[new_col_name] += "_" + self.adata.obs[col].astype(str)
 
                 col_list.append(new_col_name)
-                self.log.info("Generated combination:", new_col_name)
+                self.log.info(f"Generated combination: {new_col_name}")
 
         return col_list
 
