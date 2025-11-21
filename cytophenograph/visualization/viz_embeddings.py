@@ -253,9 +253,9 @@ class VizEmbeddings:
         self.scale_data()
         self.plot_expression_layer("scaled01")
         # cluster palette
-        n = int(self.adata.obs["pheno_leiden"].nunique())
-        self.umap_palette = self._categorical_palette(n, kind="cluster")
         if self.runtime == "Full":
+            n = int(self.adata.obs["pheno_leiden"].nunique())
+            self.umap_palette = self._categorical_palette(n, kind="cluster")
             self.plot_umap_cluster()
 
     # ------- Step 4: cluster plots -------

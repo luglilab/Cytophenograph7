@@ -33,15 +33,15 @@ class VisualizationBase:
 
         if self.runtime in ["Full", "UMAP"]:
             self.plot_umap()
+        else:
+            self.scale_data()
 
         # (2) Clustering visualizations
         if self.runtime in ["Full", "Clustering"]:
-             self.matrixplot()
-             self.plot_frequency_combined()
-        #
-        # (3) General visualizations
-        self.boxplots_proportions_over_obs()
-        self.plot_dotplot()
+            self.matrixplot()
+            self.plot_frequency_combined()
+            self.boxplots_proportions_over_obs()
+            self.plot_dotplot()
 
     # ---------- Shared helpers ----------
     def createdir(self, directory):
