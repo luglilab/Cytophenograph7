@@ -2,8 +2,6 @@ import math
 import os
 import re
 import warnings
-import numpy as np
-import matplotlib as mpl
 import matplotlib.pyplot as plt
 import pandas as pd
 import scanpy as sc
@@ -424,7 +422,6 @@ class VizEmbeddings:
                 continue
 
             yield feature, series.astype("category").cat.categories
-
     def _categorical_palette(self, n, *, kind="feature"):
         """
         Return a list of n colors for categorical variables.

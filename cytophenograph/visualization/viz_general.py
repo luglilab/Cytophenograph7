@@ -131,23 +131,6 @@ class VizGeneral:
             plt.grid(False)
             plt.savefig(out_pdf, dpi=dpi, bbox_inches="tight")
             plt.close()
-
-    # def remove_string_from_pdf_names(self):
-    #     if self.runtime == "UMAP":
-    #         folders = [getattr(self, "PACMAP_subfolder", None), getattr(self, "PACMAP_subfolder2", None)]
-    #     else:
-    #         folders = [getattr(self, "subfolder3", None),
-    #                    getattr(self, "PACMAP_subfolder", None),
-    #                    getattr(self, "PACMAP_subfolder2", None)]
-    #     for folder_path in folders:
-    #         if not folder_path or not os.path.isdir(folder_path):
-    #             continue
-    #         for filename in os.listdir(folder_path):
-    #             if filename.endswith(".pdf") and "umap" in filename:
-    #                 oldp = os.path.join(folder_path, filename)
-    #                 newp = os.path.join(folder_path, filename.replace("umap", ""))
-    #                 os.rename(oldp, newp)
-
     def save_all_density_plot(self):
         density_plot_folder = os.path.join(self.output_folder, "Density_plot")
         self.createdir(density_plot_folder)

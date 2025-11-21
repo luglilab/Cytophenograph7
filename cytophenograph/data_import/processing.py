@@ -12,9 +12,9 @@ from scipy.stats import zscore
 
 class ProcessingMixin:
     """Provide methods for combining, scaling, and filtering data."""
-
     def concatenate_dataframe(self, info_file, csv_list):
         """Concatenate a list of CSV/FCS files into a single AnnData object."""
+
         self.log.warning("PART 1")
         self.log.info("Files concatenation")
         pandas_df_list = []
@@ -26,11 +26,11 @@ class ProcessingMixin:
                 pandas_df_list.append(self.read_fcs(file_path))
 
         if all(
-            [
-                len(pandas_df_list[0].columns.intersection(df.columns))
-                == pandas_df_list[0].shape[1]
-                for df in pandas_df_list
-            ]
+                [
+                    len(pandas_df_list[0].columns.intersection(df.columns))
+                    == pandas_df_list[0].shape[1]
+                    for df in pandas_df_list
+                ]
         ):
             try:
                 for df in pandas_df_list:
@@ -83,6 +83,11 @@ class ProcessingMixin:
                     self.adata = self.anndata_list[0].concatenate(
                         self.anndata_list[1:], index_unique=None
                     )
+
+                # >>> REMOVE 'batch' FROM obs IF PRESENT <<<
+                if "batch" in self.adata.obs.columns:
+                    # self.log.info("Column 'batch' found in .obs; removing it.")
+                    self.adata.obs = self.adata.obs.drop(columns=["batch"])
 
                 self.adata.layers["raw_value"] = self.adata.X
                 self.adata.var_names = [

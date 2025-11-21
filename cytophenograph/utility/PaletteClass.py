@@ -77,3 +77,60 @@ sc_color_102 = [
 # =============================================================================
 # End of Palette Definitions
 # =============================================================================
+
+def _categorical_palette(self, n, *, kind="feature"):
+    """
+    Return a list of n colors for categorical variables.
+
+    Parameters
+    ----------
+    n : int
+        Number of distinct categories.
+    kind : {'feature', 'cluster'}
+        Use 'cluster' for cluster labels, 'feature' for other obs fields.
+    Palette resolution
+    ------------------
+    1. If user provided palette hook (`feature_palette` / `cluster_palette`):
+       - list/array: truncated / repeated to length n
+       - callable: pal(n) -> list of n colors
+    2. Otherwise, fallback to:
+       - sc_color_16  if n <= 16
+       - sc_color_28  if 16 < n <= 28
+       - sc_color_102 if 28 < n <= 102
+       - repeat sc_color_102 if n > 102
+    """
+    # 1) user-provided palette hooks
+    if kind == "cluster" and self.cluster_palette is not None:
+        return self._resolve_palette(self.cluster_palette, n)
+    if kind == "feature" and self.feature_palette is not None:
+        return self._resolve_palette(self.feature_palette, n)
+    # 2) fallback logic using your three palettes
+    if n <= len(sc_color_16):
+        base = sc_color_16
+    elif n <= len(sc_color_28):
+        base = sc_color_28
+    elif n <= len(sc_color_102):
+        base = sc_color_102
+    else:
+        # more categories than we have colors for: repeat the 102-color palette
+        return self._resolve_palette(sc_color_102, n)
+    # just take the first n colors from the chosen base palette
+    return list(base[:n])
+
+import numpy as np
+@staticmethod
+def _resolve_palette(pal, n):
+    """
+    Turn `pal` into a list of length n.
+
+    pal can be:
+        - list/tuple/np.ndarray of colors
+        - a callable: pal(n) -> list of colors
+    """
+    if callable(pal):
+        return list(pal(n))
+    pal = np.asarray(pal)
+    if len(pal) < n:
+        reps = int(np.ceil(n / len(pal)))
+        pal = np.tile(pal, reps)
+    return list(pal[:n])
