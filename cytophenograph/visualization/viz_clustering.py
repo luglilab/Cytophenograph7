@@ -232,6 +232,9 @@ class VizClustering:
                 out1 = os.path.join(feature_folder, f"{groupby}_by_{feature}_normalized.pdf")
                 plt.grid(False)
                 plt.savefig(out1, bbox_inches="tight", dpi=dpi)
+                out2 = os.path.join(feature_folder, f"{groupby}_by_{feature}_normalized.svg")
+                plt.grid(False)
+                plt.savefig(out2, bbox_inches="tight", dpi=dpi,format="svg")
                 plt.close()
             except Exception:
                 # Ensure we don't leak figures even on failure
@@ -253,9 +256,12 @@ class VizClustering:
                 cb_raw.add_left(cluster_labels, size=0.5, pad=0.2)
                 cb_raw.add_legends()
                 cb_raw.render()
-                out2 = os.path.join(feature_folder, f"{groupby}_by_{feature}_rawcounts.pdf")
+                out3 = os.path.join(feature_folder, f"{groupby}_by_{feature}_rawcounts.pdf")
                 plt.grid(False)
-                plt.savefig(out2, bbox_inches="tight", dpi=dpi)
+                plt.savefig(out3, bbox_inches="tight", dpi=dpi)
+                out4 = os.path.join(feature_folder, f"{groupby}_by_{feature}_rawcounts.svg")
+                plt.grid(False)
+                plt.savefig(out4, bbox_inches="tight", dpi=dpi, format="svg")
                 plt.close()
             except Exception:
                 plt.close('all')

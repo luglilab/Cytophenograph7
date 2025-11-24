@@ -294,6 +294,8 @@ class Grouping:
                 # Save the plot as PDF in the specified folder
                 plot_path = "/".join([self._folder, f"BalloonPlot_{feature}.pdf"])
                 plt.savefig(plot_path, format='pdf')
+                plot_path = "/".join([self._folder, f"BalloonPlot_{feature}.svg"])
+                plt.savefig(plot_path, format='svg')
                 plt.close()
 
     def _generate_cluster_frequency_and_count(self, unique_clusters):
