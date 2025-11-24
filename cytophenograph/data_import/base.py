@@ -4,12 +4,10 @@ import warnings
 
 import pandas as pd
 import scanpy as sc
-
 from ..utility.LogClass import LoggerSetup
 from .io import IOMixin
 from .markers import MarkerMixin
 from .processing import ProcessingMixin
-
 warnings.simplefilter("ignore", category=UserWarning)
 warnings.simplefilter("ignore", category=FutureWarning)
 warnings.simplefilter("ignore", category=DeprecationWarning)

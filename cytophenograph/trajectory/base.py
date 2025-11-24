@@ -289,7 +289,7 @@ class TrajectoryBase:
         if isinstance(edge_indices, np.ndarray):
             epg_edges = [tuple(edge) for edge in edge_indices.tolist()]
         else:
-            raise ValueError("Unexpected edge format.")
+            self.log.error("Unexpected edge format.")
 
         epg = nx.Graph()
         epg.add_nodes_from(range(self.epg_nodes_pos.shape[0]))
@@ -372,7 +372,7 @@ class TrajectoryBase:
 
         # Check if the root is valid
         if root not in label_to_node:
-            raise ValueError(f"Root '{root}' not found in flat tree labels.")
+            self.log.error(f"Root '{root}' not found in flat tree labels.")
 
         root_node = label_to_node[root]
         dict_bfs_pre = dict(nx.bfs_predecessors(flat_tree, root_node))
@@ -397,7 +397,7 @@ class TrajectoryBase:
                                   None)
                 pseudotime_col = f"{root_label}_pseudotime"
                 if pseudotime_col not in self.adata.obs.columns:
-                    raise KeyError(f"Column '{pseudotime_col}' not found in self.adata.obs")
+                    self.log.error(f"Column '{pseudotime_col}' not found in self.adata.obs")
 
                 cells_pos_x = self.adata.obs[pseudotime_col].iloc[id_cells]  # Safely access the pseudotime column
             except KeyError as e:

@@ -16,7 +16,7 @@ class ClusteringExplainabilityMixin:
     def subset_adata_by_cluster(self, cluster_key="pheno_leiden", fraction=0.1, random_state=42):
         """Subset to a fraction of cells per-cluster (reproducible)."""
         if cluster_key not in self.adata.obs.columns:
-            raise KeyError(f"'{cluster_key}' not found in adata.obs. Run clustering first.")
+            self.log.error(f"'{cluster_key}' not found in adata.obs. Run clustering first.")
         rng = np.random.default_rng(random_state)
         selected_indices = []
         for cluster in self.adata.obs[cluster_key].unique():

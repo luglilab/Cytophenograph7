@@ -13,7 +13,7 @@ class ClusteringAlgorithmsMixin:
         n_cells = self.adata.n_obs
         k = int(self.k_coef)
         if k <= 1 or k >= n_cells:
-            raise ValueError(f"k_coef must be in [2, n_cells-1]. Got k={k}, n_cells={n_cells}.")
+            self.log.error(f"k_coef must be in [2, n_cells-1]. Got k={k}, n_cells={n_cells}.")
         self.communities, self.graph, self.Q = sce.tl.phenograph(
             self._to_dense(self.adata.obsm['X_pca']),
             k=k,

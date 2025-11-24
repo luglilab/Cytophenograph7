@@ -1,8 +1,6 @@
 """Data processing helpers for the importer."""
-
 import sys
 from itertools import combinations
-
 import anndata
 import numpy as np
 import scanpy as sc
@@ -115,15 +113,11 @@ class ProcessingMixin:
             self.adata = self.remove_outliers_method(
                 self.adata, threshold=self.outlier_threshold
             )
-
         self.cleaning.update({"After Outlier Removal": self.adata.shape[0]})
-
         if self.downsampling == "Fixed" and self.cellnumber < self.adata.shape[0]:
             sc.pp.subsample(self.adata, n_obs=self.cellnumber, random_state=42)
-
         self.cleaning.update({"Before QC": self.adata.shape[0]})
         self.log.info(f"{self.adata.shape[0]} cells undergo clustering analysis")
-
         self.adata.raw = self.adata
         return self.adata
 
@@ -148,8 +142,7 @@ class ProcessingMixin:
                 axis=1
             )
         else:
-            raise ValueError("Method should be 'zscore' or 'iqr'.")
-
+            self.log.error("Method should be 'zscore' or 'iqr'.")
         return adata[mask, :]
 
     def generate_combination_obs(self):
@@ -162,19 +155,16 @@ class ProcessingMixin:
             "Condition",
             "Count",
         ]
-
         valid_base_columns = [
             col
             for col in base_columns
             if col in self.adata.obs.columns and self.adata.obs[col].nunique() > 1
         ]
-
         if not valid_base_columns:
             self.log.error("No valid base columns with more than one unique value.")
             return []
 
         col_list = valid_base_columns.copy()
-
         for r in [2, 3]:
             for combo in combinations(valid_base_columns, r):
                 new_col_name = "_".join(combo)

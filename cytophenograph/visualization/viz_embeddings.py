@@ -149,7 +149,7 @@ class VizEmbeddings:
         if self.runtime in {"Full", "UMAP"}:
             emb_key = f"X_{self.dimensionality_reduction.lower()}"
             if emb_key not in self.adata.obsm:
-                raise KeyError(f"Embedding '{emb_key}' not found in adata.obsm")
+                self.log.error(f"Embedding '{emb_key}' not found in adata.obsm")
 
             emb_df = pd.DataFrame(
                 self.adata.obsm[emb_key],
@@ -255,7 +255,6 @@ class VizEmbeddings:
             n = int(self.adata.obs["pheno_leiden"].nunique())
             self.umap_palette = self._categorical_palette(n, kind="cluster")
             self.plot_umap_cluster()
-
     # ------- Step 4: cluster plots -------
     def plot_umap_cluster(self):
         sc.settings.figdir = self.cluster_folder
@@ -272,6 +271,7 @@ class VizEmbeddings:
             show=False,
             frameon=False,
             # s=self.dotsize,
+            legend_fontsize='xx-small',
             save=f"_{self.tool}_cluster_{basis}.pdf",
         )
 
@@ -287,7 +287,7 @@ class VizEmbeddings:
             show=False,
             frameon=False,
             # s=self.dotsize,
-            legend_fontsize='x-small',
+            legend_fontsize='xx-small',
             save=f"_{self.tool}_cluster_legend_on_data_{basis}.pdf",
         )
 
@@ -304,7 +304,7 @@ class VizEmbeddings:
             title=basis,
             palette=self.umap_palette,
             # s=50,
-            legend_fontsize='x-small',
+            legend_fontsize='xx-small',
             save=f"{self.tool}_cluster_legend_on_data.svg",
         )
 
@@ -334,20 +334,25 @@ class VizEmbeddings:
                 na_in_legend=False,
                 palette=palette,
                 basis=basis,
+                legend_fontsize='xx-small',
                 save=f"_{self.tool}_{feature}.pdf",
             )
 
-    def plot_feature_groups(self, cols=4, max_panels=12, sort="natural"):
+    def plot_feature_groups(self, max_panels=12, sort="natural"):
         """
-        For each categorical feature, create a grid of panels where each panel
-        shows only one group (category) of that feature.
+        For each categorical feature, create ONE UMAP per group (category).
+        Each group is plotted and saved as its own PDF.
         """
         def _natural_key(s: str):
             return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", str(s))]
 
+        def _sanitize_filename(s: str) -> str:
+            # make group name safe for filenames
+            return re.sub(r"[^\w\-_.]+", "_", str(s))
+
         os.makedirs(self.cluster_folder, exist_ok=True)
         sc.settings.figdir = self.cluster_folder
-        basis = self.dimensionality_reduction.lower()
+        basis = self.dimensionality_reduction.lower()  # e.g. "umap"
 
         for feature, cats_all in self._iter_categorical_features(skip_numeric=True):
             cats_all = list(cats_all)
@@ -362,39 +367,39 @@ class VizEmbeddings:
             else:  # "natural"
                 order = sorted(cats_all, key=_natural_key)
 
+            # enforce categorical order
             self.adata.obs[feature] = pd.Categorical(
                 self.adata.obs[feature], categories=order, ordered=True
             )
+
             groups_to_plot = order[:max_panels]
-            n = len(groups_to_plot)
-            rows = math.ceil(n / cols)
 
-            fig, axes = plt.subplots(rows, cols, figsize=(4 * cols, 4 * rows))
-            axes = axes.flatten() if hasattr(axes, "flatten") else [axes]
+            # one UMAP per group
+            for x in groups_to_plot:
+                fig, ax = plt.subplots(figsize=(6, 6))
 
-            for x, ax in zip(groups_to_plot, axes):
                 sc.pl.embedding(
                     self.adata,
                     color=feature,
-                    groups=[x],
+                    groups=[x],  # <- single group
                     ax=ax,
                     show=False,
                     basis=basis,
                     frameon=False,
                     na_in_legend=False,
-                    title=str(x),
+                    title=f"{feature}: {x}",
+                    legend_fontsize="xx-small",
                 )
 
-            # turn off unused axes
-            for ax in axes[n:]:
-                ax.axis("off")
+                plt.tight_layout()
 
-            plt.tight_layout()
-            out_path = os.path.join(
-                self.cluster_folder, f"{self.dimensionality_reduction}_{self.tool}_{feature}_groups.pdf"
-            )
-            plt.savefig(out_path, bbox_inches="tight", dpi=getattr(self, "dpi", 300))
-            plt.close(fig)
+                safe_group = _sanitize_filename(x)
+                out_path = os.path.join(
+                    self.cluster_folder,
+                    f"{self.dimensionality_reduction}_{self.tool}_{feature}_{safe_group}_group.pdf",
+                )
+                plt.savefig(out_path, bbox_inches="tight", dpi=getattr(self, "dpi", 300))
+                plt.close(fig)
 
     # ------- Step 6: continuous expression layer -------
     def plot_expression_layer(self, layer):
@@ -406,7 +411,6 @@ class VizEmbeddings:
         self.subsample_adata_plotting()
 
         self._plot_expression(layer, suffix="")
-
     # ------- Helpers -------
     def _iter_categorical_features(self, *, skip_numeric=False):
         """
@@ -498,6 +502,7 @@ class VizEmbeddings:
                 frameon=False,
                 # s=self.dotsize,
                 na_in_legend=False,
+                legend_fontsize='xx-small',
                 save=f"_{gene}{suffix}.pdf",
             )
 
