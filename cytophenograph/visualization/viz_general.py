@@ -57,7 +57,6 @@ class VizGeneral:
 
         ct = self.adata.obs[cell_type_col].astype(str)
         sm = self.adata.obs[sample_col].astype(str)
-
         counts = (
             self.adata.obs.assign(__ct=ct, __sm=sm)
             .groupby(["__sm", "__ct"]).size().unstack(fill_value=0)
@@ -80,8 +79,21 @@ class VizGeneral:
                 continue
 
             color_key = f"{feature}_colors"
+
             if color_key not in self.adata.uns:
-                continue
+                if getattr(self, "runtime", None) == "Clustering":
+                    # mimic behavior of:
+                    # for feature, cats in self._iter_categorical_features():
+                    #     n = len(cats); if n <= 1: continue
+                    #     palette = self._categorical_palette(n, kind="feature")
+                    if n_levels > 1:
+                        self.adata.uns[color_key] = self._categorical_palette(
+                            n_levels,
+                            kind="feature"
+                        )
+                else:
+                    # if not Clustering, keep old behavior (skip this feature)
+                    continue
 
             raw_colors = list(self.adata.uns[color_key])
             hue_order = levels

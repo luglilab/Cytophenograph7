@@ -167,7 +167,6 @@ class Exporting:
                 if attr in self.adata.obs:
                     del self.adata.obs[attr]
         output_path = "/".join([self.output_folder, f"{self.analysis_name}.h5ad"])
-        self.adata = self.adata.raw.to_adata()
         self.adata.write(output_path)
 
     def _remove_intermediate_files(self):
@@ -230,6 +229,6 @@ class Exporting:
                     src = os.path.join(root, fname)
                     dst = os.path.join(svg_folder, fname)
                     try:
-                        shutil.copy2(src, dst)
+                        shutil.move(src, dst)
                     except OSError:
                         pass
