@@ -1,4 +1,5 @@
 import os
+import shutil
 import scipy.sparse
 from sklearn.preprocessing import MinMaxScaler
 import scanpy as sc
@@ -37,9 +38,8 @@ class Exporting:
         self.log = LoggerSetup.setup_logging()
         sc.settings.verbosity = 0
 
-
     sc.settings.verbosity = 0
-    warnings.filterwarnings("ignore", category = FutureWarning)
+    warnings.filterwarnings("ignore", category=FutureWarning)
 
     def exporting(self):
         """
@@ -64,6 +64,9 @@ class Exporting:
             self._handle_umap_runtime()
 
         self._cleanup_files()
+
+        # NEW: collect all .svg files into SVG/ subfolder
+        self._collect_svg_files()
 
         if self.log:
             self.log.warning("PART 5")
@@ -164,7 +167,8 @@ class Exporting:
                 if attr in self.adata.obs:
                     del self.adata.obs[attr]
         output_path = "/".join([self.output_folder, f"{self.analysis_name}.h5ad"])
-        self.adata.raw.to_adata().write(output_path)
+        self.adata = self.adata.raw.to_adata()
+        self.adata.write(output_path)
 
     def _remove_intermediate_files(self):
         """
@@ -209,3 +213,23 @@ class Exporting:
         except FileNotFoundError:
             pass
 
+    def _collect_svg_files(self):
+        """
+        Scan the output folder for .svg files and copy them into
+        a 'SVG' subdirectory under output_folder.
+
+        Returns:
+        - None
+        """
+        svg_folder = os.path.join(self.output_folder, "SVG")
+        os.makedirs(svg_folder, exist_ok=True)
+
+        for root, dirs, files in os.walk(self.output_folder):
+            for fname in files:
+                if fname.lower().endswith(".svg"):
+                    src = os.path.join(root, fname)
+                    dst = os.path.join(svg_folder, fname)
+                    try:
+                        shutil.copy2(src, dst)
+                    except OSError:
+                        pass

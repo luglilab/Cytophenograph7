@@ -272,7 +272,7 @@ class VizEmbeddings:
             frameon=False,
             # s=self.dotsize,
             legend_fontsize='xx-small',
-            save=f"_{self.tool}_cluster_{basis}.pdf",
+            save=f"_{self.tool.lower()}_cluster_{basis}.pdf",
         )
 
         # Cluster plot with legend "on data"
@@ -288,7 +288,7 @@ class VizEmbeddings:
             frameon=False,
             # s=self.dotsize,
             legend_fontsize='xx-small',
-            save=f"_{self.tool}_cluster_legend_on_data_{basis}.pdf",
+            save=f"_{self.tool.lower()}_cluster_legend_on_data_{basis}.pdf",
         )
 
         # SVG version with outline
@@ -305,7 +305,7 @@ class VizEmbeddings:
             palette=self.umap_palette,
             # s=50,
             legend_fontsize='xx-small',
-            save=f"{self.tool}_cluster_legend_on_data.svg",
+            save=f"_{self.tool.lower()}_cluster_legend_on_data.svg",
         )
 
     # ------- Step 5: categorical feature plots -------
@@ -335,7 +335,7 @@ class VizEmbeddings:
                 palette=palette,
                 basis=basis,
                 legend_fontsize='xx-small',
-                save=f"_{self.tool}_{feature}.pdf",
+                save=f"_{self.tool.lower()}_{feature}.pdf",
             )
 
     def plot_feature_groups(self, max_panels=12, sort="natural"):
@@ -396,7 +396,7 @@ class VizEmbeddings:
                 safe_group = _sanitize_filename(x)
                 out_path = os.path.join(
                     self.cluster_folder,
-                    f"{self.dimensionality_reduction}_{self.tool}_{feature}_{safe_group}_group.pdf",
+                    f"{self.dimensionality_reduction}_{self.tool.lower()}_{feature}_{safe_group}_group.pdf",
                 )
                 plt.savefig(out_path, bbox_inches="tight", dpi=getattr(self, "dpi", 300))
                 plt.close(fig)
