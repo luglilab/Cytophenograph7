@@ -147,7 +147,7 @@ class VizEmbeddings:
 
         # Add embedding coordinates (only for Full or UMAP runtime)
         if self.runtime in {"Full", "UMAP"}:
-            emb_key = f"X_{self.dimensionality_reduction.lower()}"
+            emb_key = f"X_{self.dimensionality_reduction}"
             if emb_key not in self.adata.obsm:
                 self.log.error(f"Embedding '{emb_key}' not found in adata.obsm")
 
@@ -155,8 +155,8 @@ class VizEmbeddings:
                 self.adata.obsm[emb_key],
                 index=self.adata.obs_names,
                 columns=[
-                    f"{self.dimensionality_reduction.lower()}_1",
-                    f"{self.dimensionality_reduction.lower()}_2",
+                    f"{emb_key.lower()}_1",
+                    f"{emb_key.lower()}_2",
                 ],
             )
             base_df = base_df.merge(emb_df, left_index=True, right_index=True)

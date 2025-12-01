@@ -57,7 +57,7 @@ class ClusteringUtilityMixin:
 
     def _batch_correction(self):
         """Batch correction using cyCombine or harmony."""
-        self.log.info("Performing batch correction using cyCombine")
+        self.log.info("Performing batch correction.")
         if self.batch and self.batch_method == 'cyCombine':
             self.adata.layers['imputed'] = sc.pp.combat(self.adata, key=self.batchcov, inplace=False)
         elif self.batch and self.batch_method == 'harmony':

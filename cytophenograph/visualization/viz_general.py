@@ -15,6 +15,7 @@ class VizGeneral:
         mpl.rcParams.update({"grid.linestyle": ""})
         dot_folder = os.path.join(self.output_folder, "Dotplot")
         self.createdir(dot_folder)
+        # ---- Standard dotplots from categorical obs columns ----
         for feature in self.adata.obs.columns:
             col = self.adata.obs[feature]
             if not is_categorical_dtype(col):
@@ -36,6 +37,27 @@ class VizGeneral:
             )
             plt.tight_layout()
             outp = os.path.join(dot_folder, f"Dotplot_{feature}.pdf")
+            plt.savefig(outp, dpi=self.dpi, bbox_inches="tight", format="pdf")
+            plt.close()
+
+        # ---- Extra dotplot for pheno_leiden if present ----
+        if "pheno_leiden" in self.adata.obs.columns:
+            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+            sc.pl.dotplot(
+                self.adata,
+                self.adata.var_names,
+                groupby="pheno_leiden",
+                expression_cutoff=0.5,
+                standard_scale="var",
+                layer="scaled01",
+                colorbar_title="MFI",
+                dendrogram=True,
+                ax=ax,
+            )
+            plt.tight_layout()
+
+            # filename uses the tool name (lowercase)
+            outp = os.path.join(dot_folder, f"Dotplot_{self.tool.lower()}.pdf")
             plt.savefig(outp, dpi=self.dpi, bbox_inches="tight", format="pdf")
             plt.close()
 
