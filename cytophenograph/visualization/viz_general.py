@@ -57,7 +57,7 @@ class VizGeneral:
             plt.tight_layout()
 
             # filename uses the tool name (lowercase)
-            outp = os.path.join(dot_folder, f"Dotplot_{self.tool.lower()}.pdf")
+            outp = os.path.join(dot_folder, f"Dotplot_{self.tool}.pdf")
             plt.savefig(outp, dpi=self.dpi, bbox_inches="tight", format="pdf")
             plt.close()
 
@@ -166,7 +166,7 @@ class VizGeneral:
             plt.savefig(out_pdf, dpi=dpi, bbox_inches="tight")
             plt.close()
     def save_all_density_plot(self):
-        density_plot_folder = os.path.join(self.output_folder, "Density_plot")
+        density_plot_folder = os.path.join(self.output_folder, "DensityPlot")
         self.createdir(density_plot_folder)
         sc.settings.figdir = density_plot_folder
 
@@ -229,8 +229,3 @@ class VizGeneral:
 
             out_file = os.path.join(density_plot_folder, f"DensityPlot_{feature}.pdf")
             g.savefig(out_file)
-
-
-
-
-

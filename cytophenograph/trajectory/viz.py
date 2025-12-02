@@ -1,4 +1,3 @@
-# cytophenograph/trajectory/viz.py
 import os
 import numpy as np
 import pandas as pd
@@ -7,7 +6,7 @@ from matplotlib.patches import Polygon
 import networkx as nx
 from pandas.api.types import is_string_dtype, is_numeric_dtype
 import seaborn as sns
-from .base import TrajectoryBase  # for type clarity
+from .base import TrajectoryBase
 from sklearn.preprocessing import MinMaxScaler
 
 class TrajectoryViz(TrajectoryBase):
@@ -62,7 +61,7 @@ class TrajectoryViz(TrajectoryBase):
 
     # ---------- High-level batch plotters ----------
     def plot_stream_all(self):
-        plot_stream_folder = os.path.join(self.Trajectory_folder, "plot_stream")
+        plot_stream_folder = os.path.join(self.Trajectory_folder, "Plot_stream")
         os.makedirs(plot_stream_folder, exist_ok=True)
         all_roots = list(set(nx.get_node_attributes(self.adata.uns['flat_tree'], 'label').values()))
         for root in all_roots:
@@ -87,7 +86,7 @@ class TrajectoryViz(TrajectoryBase):
                                  fig_path=out, fig_name=f"{self.analysis_name}_S{root[-1]}_{gene}.pdf")
 
     def plot_flat_tree_all(self):
-        base = os.path.join(self.Trajectory_folder, "plot_flat_tree")
+        base = os.path.join(self.Trajectory_folder, "Plot_flat_tree")
         os.makedirs(base, exist_ok=True)
         all_roots = list(set(nx.get_node_attributes(self.adata.uns['flat_tree'], 'label').values()))
         for root in all_roots:
@@ -340,7 +339,8 @@ class TrajectoryViz(TrajectoryBase):
 
         ft_node_pos = nx.get_node_attributes(flat_tree, 'pos_spring')
         ft_node_label = nx.get_node_attributes(flat_tree, 'label')
-        df_plot = pd.DataFrame(index=self.adata.obs.index, data=self.adata.obsm['X_spring'], columns=['FlatTree1', 'FlatTree2'])
+        df_plot = pd.DataFrame(index=self.adata.obs.index, data=self.adata.obsm['X_spring'], columns=['FlatTree1',
+                                                                                                      'FlatTree2'])
         for ann in color: df_plot[ann] = dict_ann[ann]
         scaler = MinMaxScaler()
         if ann in self.adata.var.index:
@@ -422,7 +422,7 @@ class TrajectoryViz(TrajectoryBase):
         plt.close(fig)
 
     def plot_stream_sc_all(self):
-        plot_stream_folder = os.path.join(self.Trajectory_folder, "plot_stream_sc")
+        plot_stream_folder = os.path.join(self.Trajectory_folder, "Plot_stream_sc")
         os.makedirs(plot_stream_folder, exist_ok=True)
         all_roots = list(set(nx.get_node_attributes(self.adata.uns['flat_tree'], 'label').values()))
         self.adata.obs['pheno_leiden'] = self.adata.obs['pheno_leiden'].astype(str)

@@ -60,7 +60,7 @@ def parse_arguments():
                       help='Exact number of clusters for meta-clustering. Max: 31. [FlowSOM]')
     parser.add_option('-z', action="store", dest="resolution", default=1.0, type=float,
                       help='Resolution for VIA clustering. Range: 0.2-1.5. Default: 1.0')
-    parser.add_option('--dimensionality_reduction', type='choice', choices=['umap', 'pacmap'],
+    parser.add_option('--dimensionality_reduction', type='choice', choices=['UMAP', 'PaCMAP'],
                       dest="dimensionality_reduction", default="umap",
                       help='Dimensionality reduction method: [umap, pacmap]. Default: umap')
     parser.add_option('-T', action="store_true", dest="trajectory_analysis", default=False,

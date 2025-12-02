@@ -16,7 +16,7 @@ class VizClustering:
 
     def matrixplot(self):
         self.setup_matrixplot_directory()
-        self.plot_matrixplot_feature("pheno_leiden", "matrixplot_mean_z_score")
+        self.plot_matrixplot_feature("pheno_leiden", "Matrixplot_mean_z_score")
     def setup_matrixplot_directory(self):
         self.matrixplot_folder = os.path.join(self.output_folder, "HEATMAP")
         os.makedirs(self.matrixplot_folder, exist_ok=True)

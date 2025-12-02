@@ -258,7 +258,7 @@ class VizEmbeddings:
     # ------- Step 4: cluster plots -------
     def plot_umap_cluster(self):
         sc.settings.figdir = self.cluster_folder
-        basis = self.dimensionality_reduction.lower()
+        basis = self.dimensionality_reduction
 
         # Classic cluster plot
         sc.pl.embedding(
@@ -270,9 +270,8 @@ class VizEmbeddings:
             legend_fontoutline=2,
             show=False,
             frameon=False,
-            # s=self.dotsize,
             legend_fontsize='xx-small',
-            save=f"_{self.tool.lower()}_cluster_{basis}.pdf",
+            save=f"_{self.tool}_cluster_{basis}.pdf",
         )
 
         # Cluster plot with legend "on data"
@@ -286,9 +285,8 @@ class VizEmbeddings:
             legend_fontoutline=4,
             show=False,
             frameon=False,
-            # s=self.dotsize,
             legend_fontsize='xx-small',
-            save=f"_{self.tool.lower()}_cluster_legend_on_data_{basis}.pdf",
+            save=f"_{self.tool}_cluster_legend_on_data_{basis}.pdf",
         )
 
         # SVG version with outline
@@ -303,9 +301,8 @@ class VizEmbeddings:
             legend_loc="on data",
             title=basis,
             palette=self.umap_palette,
-            # s=50,
             legend_fontsize='xx-small',
-            save=f"_{self.tool.lower()}_cluster_legend_on_data.svg",
+            save=f"_{self.tool}_cluster_legend_on_data.svg",
         )
 
     # ------- Step 5: categorical feature plots -------
@@ -315,7 +312,7 @@ class VizEmbeddings:
         by that feature.
         """
         sc.settings.figdir = self.cluster_folder
-        basis = self.dimensionality_reduction.lower()
+        basis = self.dimensionality_reduction
 
         for feature, cats in self._iter_categorical_features():
             n = len(cats)
@@ -335,7 +332,7 @@ class VizEmbeddings:
                 palette=palette,
                 basis=basis,
                 legend_fontsize='xx-small',
-                save=f"_{self.tool.lower()}_{feature}.pdf",
+                save=f"_{self.tool}_{feature}.pdf",
             )
 
     def plot_feature_groups(self, max_panels=12, sort="natural"):
@@ -488,7 +485,7 @@ class VizEmbeddings:
         Internal helper: loop over all genes and plot their expression
         on the embedding using the given `layer`.
         """
-        basis = self.dimensionality_reduction.lower()
+        basis = self.dimensionality_reduction
         for gene in self.adata.var_names:
             sc.pl.embedding(
                 self.adata,
