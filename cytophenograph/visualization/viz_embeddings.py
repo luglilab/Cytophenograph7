@@ -155,8 +155,8 @@ class VizEmbeddings:
                 self.adata.obsm[emb_key],
                 index=self.adata.obs_names,
                 columns=[
-                    f"{emb_key.lower()}_1",
-                    f"{emb_key.lower()}_2",
+                    f"{emb_key}_1",
+                    f"{emb_key}_2",
                 ],
             )
             base_df = base_df.merge(emb_df, left_index=True, right_index=True)
@@ -260,6 +260,20 @@ class VizEmbeddings:
         sc.settings.figdir = self.cluster_folder
         basis = self.dimensionality_reduction
 
+        if self.runtime == "Full":
+            cluster_pdf = f"_{self.tool}_cluster_{basis}.pdf"
+            legend_pdf = f"_{self.tool}_cluster_legend_on_data_{basis}.pdf"
+            legend_svg = f"_{self.tool}_cluster_legend_on_data_{basis}.svg"
+
+        elif self.runtime == "UMAP":
+            cluster_pdf = f"_{basis}.pdf"
+            legend_pdf = f"_legend_on_data_{basis}.pdf"
+            legend_svg = f"_legend_on_data_{basis}.svg"
+
+        else:
+            # do nothing (or raise an error / log)
+            return
+
         # Classic cluster plot
         sc.pl.embedding(
             self.adata,
@@ -270,8 +284,8 @@ class VizEmbeddings:
             legend_fontoutline=2,
             show=False,
             frameon=False,
-            legend_fontsize='xx-small',
-            save=f"_{self.tool}_cluster_{basis}.pdf",
+            legend_fontsize="xx-small",
+            save=cluster_pdf,
         )
 
         # Cluster plot with legend "on data"
@@ -285,8 +299,8 @@ class VizEmbeddings:
             legend_fontoutline=4,
             show=False,
             frameon=False,
-            legend_fontsize='xx-small',
-            save=f"_{self.tool}_cluster_legend_on_data_{basis}.pdf",
+            legend_fontsize="xx-small",
+            save=legend_pdf,
         )
 
         # SVG version with outline
@@ -301,8 +315,8 @@ class VizEmbeddings:
             legend_loc="on data",
             title=basis,
             palette=self.umap_palette,
-            legend_fontsize='xx-small',
-            save=f"_{self.tool}_cluster_legend_on_data.svg",
+            legend_fontsize="xx-small",
+            save=legend_svg,
         )
 
     # ------- Step 5: categorical feature plots -------
@@ -320,6 +334,13 @@ class VizEmbeddings:
                 continue
 
             palette = self._categorical_palette(n, kind="feature")
+
+            if self.runtime == "Full":
+                save_name = f"_{self.tool}_{feature}.pdf"
+            elif self.runtime == "UMAP":
+                save_name = f"_{feature}.pdf"
+
+
             sc.pl.embedding(
                 self.adata,
                 color=feature,
@@ -327,36 +348,33 @@ class VizEmbeddings:
                 legend_fontoutline=2,
                 show=False,
                 frameon=False,
-                # s=self.dotsize,
                 na_in_legend=False,
                 palette=palette,
                 basis=basis,
-                legend_fontsize='xx-small',
-                save=f"_{self.tool}_{feature}.pdf",
-            )
+                legend_fontsize="xx-small",
+                save=save_name)
 
     def plot_feature_groups(self, max_panels=12, sort="natural"):
         """
         For each categorical feature, create ONE UMAP per group (category).
         Each group is plotted and saved as its own PDF.
         """
+
         def _natural_key(s: str):
             return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", str(s))]
 
         def _sanitize_filename(s: str) -> str:
-            # make group name safe for filenames
             return re.sub(r"[^\w\-_.]+", "_", str(s))
 
         os.makedirs(self.cluster_folder, exist_ok=True)
         sc.settings.figdir = self.cluster_folder
-        basis = self.dimensionality_reduction.lower()  # e.g. "umap"
+        basis = self.dimensionality_reduction
 
         for feature, cats_all in self._iter_categorical_features(skip_numeric=True):
             cats_all = list(cats_all)
             if len(cats_all) <= 1:
                 continue
 
-            # determine ordering of categories
             if sort == "freq":
                 order = self.adata.obs[feature].value_counts().index.tolist()
             elif sort == "lex":
@@ -364,21 +382,19 @@ class VizEmbeddings:
             else:  # "natural"
                 order = sorted(cats_all, key=_natural_key)
 
-            # enforce categorical order
             self.adata.obs[feature] = pd.Categorical(
                 self.adata.obs[feature], categories=order, ordered=True
             )
 
             groups_to_plot = order[:max_panels]
 
-            # one UMAP per group
             for x in groups_to_plot:
                 fig, ax = plt.subplots(figsize=(6, 6))
 
                 sc.pl.embedding(
                     self.adata,
                     color=feature,
-                    groups=[x],  # <- single group
+                    groups=[x],
                     ax=ax,
                     show=False,
                     basis=basis,
@@ -391,10 +407,12 @@ class VizEmbeddings:
                 plt.tight_layout()
 
                 safe_group = _sanitize_filename(x)
-                out_path = os.path.join(
-                    self.cluster_folder,
-                    f"{self.dimensionality_reduction}_{self.tool.lower()}_{feature}_{safe_group}_group.pdf",
-                )
+                if self.runtime == "UMAP":
+                    filename = f"{basis}_{feature}_{safe_group}_group.pdf"
+                else:  # "Full" (and anything else you treat like Full)
+                    filename = f"{basis}_{self.tool}_{feature}_{safe_group}_group.pdf"
+
+                out_path = os.path.join(self.cluster_folder, filename)
                 plt.savefig(out_path, bbox_inches="tight", dpi=getattr(self, "dpi", 300))
                 plt.close(fig)
 
@@ -500,8 +518,7 @@ class VizEmbeddings:
                 # s=self.dotsize,
                 na_in_legend=False,
                 legend_fontsize='xx-small',
-                save=f"_{gene}{suffix}.pdf",
-            )
+                save=f"_{gene}{suffix}.pdf")
 
     # ------- Stubs you can implement or override -------
     def scale_data(self):

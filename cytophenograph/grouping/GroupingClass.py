@@ -119,10 +119,10 @@ class Grouping:
 
             # Add UMAP coordinates if required
             if self.runtime == 'Full':
-                umap_df = pd.DataFrame(self.adata_original.obsm[f'X_{self.dimensionality_reduction.lower()}'],
+                umap_df = pd.DataFrame(self.adata_original.obsm[f'X_{self.dimensionality_reduction}'],
                                        index=self.adata_original.obs_names,
-                                       columns=[f'{self.dimensionality_reduction.lower()}_1',
-                                                f'{self.dimensionality_reduction.lower()}_2'])
+                                       columns=[f'{self.dimensionality_reduction}_1',
+                                                f'{self.dimensionality_reduction}_2'])
                 self.tmp = pd.merge(self.tmp, umap_df, left_index=True, right_index=True)
 
             # Add cluster label as a column
@@ -154,8 +154,8 @@ class Grouping:
 
         # Add UMAP coordinates if required
         if self.runtime != 'Clustering':
-            self.tmp[f'{self.dimensionality_reduction.lower()}_1'] = self.adata_original.obsm[f'X_{self.dimensionality_reduction.lower()}'][:, 0]
-            self.tmp[f'{self.dimensionality_reduction.lower()}_2'] = self.adata_original.obsm[f'X_{self.dimensionality_reduction.lower()}'][:, 1]
+            self.tmp[f'{self.dimensionality_reduction}_1'] = self.adata_original.obsm[f'X_{self.dimensionality_reduction}'][:, 0]
+            self.tmp[f'{self.dimensionality_reduction}_2'] = self.adata_original.obsm[f'X_{self.dimensionality_reduction}'][:, 1]
 
         # Add cluster labels to data and export
         if self.runtime != 'UMAP':

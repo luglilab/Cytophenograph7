@@ -61,8 +61,8 @@ def parse_arguments():
     parser.add_option('-z', action="store", dest="resolution", default=1.0, type=float,
                       help='Resolution for VIA clustering. Range: 0.2-1.5. Default: 1.0')
     parser.add_option('--dimensionality_reduction', type='choice', choices=['UMAP', 'PaCMAP'],
-                      dest="dimensionality_reduction", default="umap",
-                      help='Dimensionality reduction method: [umap, pacmap]. Default: umap')
+                      dest="dimensionality_reduction", default="UMAP",
+                      help='Dimensionality reduction method: [UMAP, PaCMAP]. Default: UMAP')
     parser.add_option('-T', action="store_true", dest="trajectory_analysis", default=False,
                       help="Perform trajectory analysis. Default: False.")
     parser.add_option('--remove_outliers', action="store_true", dest="remove_outliers", default=False,
@@ -182,6 +182,18 @@ def main():
                 dimensionality_reduction=options.dimensionality_reduction
             )
             grouping.rungrouping()
+        if options.runtime == 'UMAP':
+            grouping = Grouping(
+                adata=DictInfo["clustered_adata"],
+                output_folder=options.output_folder,
+                tool=options.dimensionality_reduction,
+                analysis_name=options.analysis_name,
+                listfeature=DictInfo["featuresplotted"],
+                runtime=options.runtime,
+                dimensionality_reduction=options.dimensionality_reduction
+            )
+            grouping.rungrouping()
+
 
         visualization = Visualization(
             adata=DictInfo["clustered_adata"],
@@ -214,7 +226,7 @@ def main():
             # trajectory.plot_stream_all()
             trajectory.clean_uns()
 
-            # Export results
+        # Export results
         exporting = Exporting(
             adata=DictInfo["clustered_adata"],
             output_folder=options.output_folder,

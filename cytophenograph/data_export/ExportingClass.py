@@ -75,7 +75,6 @@ class Exporting:
     def _handle_non_umap_runtime(self):
         """
         Route exporting logic when full clustering outputs are required.
-
         Returns:
         - None
         """
@@ -220,15 +219,16 @@ class Exporting:
         Returns:
         - None
         """
-        svg_folder = os.path.join(self.output_folder, "SVG")
-        os.makedirs(svg_folder, exist_ok=True)
+        if self.runtime != "UMAP":
+            svg_folder = os.path.join(self.output_folder, "SVG")
+            os.makedirs(svg_folder, exist_ok=True)
 
-        for root, dirs, files in os.walk(self.output_folder):
-            for fname in files:
-                if fname.lower().endswith(".svg"):
-                    src = os.path.join(root, fname)
-                    dst = os.path.join(svg_folder, fname)
-                    try:
-                        shutil.move(src, dst)
-                    except OSError:
-                        pass
+            for root, dirs, files in os.walk(self.output_folder):
+                for fname in files:
+                    if fname.lower().endswith(".svg"):
+                        src = os.path.join(root, fname)
+                        dst = os.path.join(svg_folder, fname)
+                        try:
+                            shutil.move(src, dst)
+                        except OSError:
+                            pass

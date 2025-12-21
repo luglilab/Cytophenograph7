@@ -2,6 +2,8 @@
 import scanpy.external as sce
 import flowsom as fs
 import pyVIA.core as via
+import numpy as np
+import pandas as pd
 
 
 class ClusteringAlgorithmsMixin:
@@ -38,7 +40,18 @@ class ClusteringAlgorithmsMixin:
                 n_clusters=int(self.maxclus),
                 seed=42
             )
-            self.communities = fsom.metacluster_labels
+
+            labels = np.asarray(fsom.metacluster_labels)
+
+            counts = pd.Series(labels).value_counts()  # biggest -> smallest
+            order = counts.index.to_list()
+            remap = {old: new for new, old in enumerate(order)}
+
+            self.communities = np.vectorize(remap.get)(labels).astype(int)
+
+            self._flowsom_label_map = remap
+            self._flowsom_cluster_sizes = counts.to_dict()
+
         except Exception as exc:
             self.log.error(f"FlowSOM failed: {exc}")
             raise

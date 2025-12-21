@@ -77,6 +77,7 @@ class ClusteringUtilityMixin:
                            min_dist=self.mindist,
                            spread=self.spread,
                            random_state=42)
+                self.adata.obsm['X_UMAP'] = self.adata.obsm['X_umap']
             except (ValueError, Exception) as e:
                 self.log.error(
                     f"Dimensionality reduction method: {self.dimensionality_reduction} fail."
@@ -99,7 +100,7 @@ class ClusteringUtilityMixin:
                     random_state=42,
                     save_tree=False
                 )
-                self.adata.obsm['X_pacmap'] = pacmap_reducer.fit_transform(self._to_dense(self.adata.X))
+                self.adata.obsm['X_PaCMAP'] = pacmap_reducer.fit_transform(self._to_dense(self.adata.X))
             except (ValueError, Exception) as e:
                 self.log.error(
                     f"Dimensionality reduction method: {self.dimensionality_reduction} fail."
