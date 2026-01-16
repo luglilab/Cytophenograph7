@@ -262,8 +262,8 @@ class VizEmbeddings:
 
         if self.runtime == "Full":
             cluster_pdf = f"_{self.tool}_cluster_{basis}.pdf"
-            legend_pdf = f"_{self.tool}_cluster_legend_on_data_{basis}.pdf"
-            legend_svg = f"_{self.tool}_cluster_legend_on_data_{basis}.svg"
+            legend_pdf = f"_{self.tool}_cluster_legend_on_data.pdf"
+            legend_svg = f"_{self.tool}_cluster_legend_on_data.svg"
 
         elif self.runtime == "UMAP":
             cluster_pdf = f"_{basis}.pdf"

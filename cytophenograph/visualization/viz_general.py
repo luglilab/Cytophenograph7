@@ -23,7 +23,7 @@ class VizGeneral:
             n_cat = len(col.cat.categories)
             if not (1 < n_cat < 12):
                 continue
-            # fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             sc.settings.figdir = dot_folder
             sc.pl.dotplot(
                 self.adata,
@@ -34,17 +34,17 @@ class VizGeneral:
                 layer="scaled01",
                 colorbar_title="MFI",
                 dendrogram=True,
-                save=f"Dotplot_{feature}.pdf"
-                # ax=ax,
+                #save=f"Dotplot_{feature}.pdf"
+                ax=ax
             )
-            # plt.tight_layout()
-            #outp = os.path.join(dot_folder, f"Dotplot_{feature}.pdf")
-            #plt.savefig(outp, dpi=self.dpi, bbox_inches="tight", format="pdf")
-            #plt.close()
+            plt.tight_layout()
+            outp = os.path.join(dot_folder, f"Dotplot_{feature}.pdf")
+            plt.savefig(outp, dpi=self.dpi, bbox_inches="tight", format="pdf")
+            plt.close()
 
         # ---- Extra dotplot for pheno_leiden if present ----
         if "pheno_leiden" in self.adata.obs.columns:
-            #fig, ax = plt.subplots(1, 1, figsize=(10, 10))
+            fig, ax = plt.subplots(1, 1, figsize=(10, 10))
             sc.settings.figdir = dot_folder
             sc.pl.dotplot(
                 self.adata,
@@ -55,13 +55,13 @@ class VizGeneral:
                 layer="scaled01",
                 colorbar_title="MFI",
                 dendrogram=True,
-                #ax=ax,
-                save=f"Dotplot_{self.tool}.pdf"
+                ax=ax
+                #save=f"Dotplot_{self.tool}.pdf"
             )
-            #plt.tight_layout()
-            #outp = os.path.join(dot_folder, f"Dotplot_{self.tool}.pdf")
-            #plt.savefig(outp, dpi=self.dpi, bbox_inches="tight", format="pdf")
-            #plt.close()
+            plt.tight_layout()
+            outp = os.path.join(dot_folder, f"Dotplot_{self.tool}.pdf")
+            plt.savefig(outp, dpi=self.dpi, bbox_inches="tight", format="pdf")
+            plt.close()
     def _build_color_mapping(self, feature: str) -> dict:
         """
         Returns a dict {level: color} for the given feature.

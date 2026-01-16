@@ -309,12 +309,12 @@ class VizClustering:
                     dpi=dpi,
                     format="pdf"
                 )
-                plt.savefig(
-                    os.path.join(outdir, f"{feature}_within_cluster_normalized.svg"),
-                    bbox_inches="tight",
-                    dpi=dpi,
-                    format="svg"
-                )
+                # plt.savefig(
+                #     os.path.join(outdir, f"{feature}_within_cluster_normalized.svg"),
+                #     bbox_inches="tight",
+                #     dpi=dpi,
+                #     format="svg"
+                # )
                 plt.close()
             except Exception:
                 plt.close("all")
@@ -342,12 +342,12 @@ class VizClustering:
                     dpi=dpi,
                     format="pdf"
                 )
-                plt.savefig(
-                    os.path.join(outdir, f"{feature}_within_cluster_rawcounts.svg"),
-                    bbox_inches="tight",
-                    dpi=dpi,
-                    format="svg"
-                )
+                # plt.savefig(
+                #     os.path.join(outdir, f"{feature}_within_cluster_rawcounts.svg"),
+                #     bbox_inches="tight",
+                #     dpi=dpi,
+                #     format="svg"
+                # )
                 plt.close()
             except Exception:
                 plt.close("all")
@@ -384,6 +384,14 @@ class VizClustering:
                     format="pdf"
                 )
                 plt.close()
+                if feature == "Sample":
+                    plt.savefig(
+                        os.path.join(outdir, f"{feature}_within_feature_normalized.svg"),
+                        bbox_inches="tight",
+                        dpi=dpi,
+                        format="svg"
+                    )
+                plt.close()
             except Exception:
                 plt.close("all")
 
@@ -408,7 +416,15 @@ class VizClustering:
                     os.path.join(outdir, f"{feature}_within_feature_rawcounts.pdf"),
                     bbox_inches="tight",
                     dpi=dpi,
+                    format="svg"
                 )
+                plt.close()
+                if feature == "Sample":
+                    plt.savefig(
+                        os.path.join(outdir, f"{feature}_within_feature_rawcounts.svg"),
+                        bbox_inches="tight",
+                        dpi=dpi,
+                    )
                 plt.close()
             except Exception:
                 plt.close("all")
