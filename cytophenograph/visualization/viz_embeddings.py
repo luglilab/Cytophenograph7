@@ -296,7 +296,7 @@ class VizEmbeddings:
             palette=self.umap_palette,
             basis=basis,
             legend_loc="on data",
-            legend_fontoutline=4,
+            legend_fontoutline=2,
             show=False,
             frameon=False,
             legend_fontsize="xx-small",

@@ -39,8 +39,7 @@ class VizClustering:
             layer="raw_value",
             use_raw=False,
             agg="mean",
-            natural_sort=True,
-        )
+            natural_sort=True)
         # ----------------------------------------------------------------------
         M_z = (M - M.mean(axis=0)) / M.std(axis=0, ddof=0)
         M_z_clipped = M_z.clip(lower=-2.0, upper=2.0).fillna(0)
@@ -56,11 +55,11 @@ class VizClustering:
             label="Mean Expression\n       in group",
         )
         # ----------------------------------------------------------------------
-        h.add_left(mp.Labels(M_z_clipped.index.astype(str)))
+        h.add_left(mp.Labels(M_z_clipped.index.astype(str), size=9))
         h.add_dendrogram("left", method="complete", metric="correlation")
         h.add_dendrogram("top", method="complete", metric="correlation")
         # ----------------------------------------------------------------------
-        h.add_bottom(mp.Labels(M_z_clipped.columns.astype(str)), pad=0.10)
+        h.add_bottom(mp.Labels(M_z_clipped.columns.astype(str)), pad=0.10,size=9)
         h.add_legends(box_padding=2, stack_size=4)
         # --- 7. render ------------------------------------------------------------
         h.render()
@@ -86,11 +85,11 @@ class VizClustering:
             label="Column scaled\nexpression",
         )
         # ----------------------------------------------------------------------
-        h.add_left(mp.Labels(M_scaled.index.astype(str)))
+        h.add_left(mp.Labels(M_z_clipped.index.astype(str), size=9))
         h.add_dendrogram("left", method="average", metric="euclidean")
         h.add_dendrogram("top", method="average", metric="euclidean")
         # ----------------------------------------------------------------------
-        h.add_bottom(mp.Labels(M_scaled.columns.astype(str)), pad=0.10)
+        h.add_bottom(mp.Labels(M_scaled.columns.astype(str)), pad=0.10, size=9)
         # ----------------------------------------------------------------------
         h.add_legends(box_padding=2, stack_size=4)
         # ----------------------------------------------------------------------
@@ -282,6 +281,7 @@ class VizClustering:
             # ============================================================
 
             # ---- Normalized (within cluster) ----
+            # ---- Normalized (within cluster) ----
             try:
                 sb = mp.StackBar(
                     row_prop.T,
@@ -296,29 +296,31 @@ class VizClustering:
                 cb.add_layer(sb)
                 cb.add_left(mp.Labels(row_prop.index.astype(str)), size=0.5, pad=0.2)
 
-                # dendrogram only if valid
                 if row_prop.shape[0] >= 2 and np.isfinite(row_prop.values).all():
                     cb.add_dendrogram("left", add_meta=False, linewidth=1, size=0.6)
 
                 cb.add_legends()
                 cb.render()
 
-                plt.savefig(
+                fig = plt.gcf()  # grab the current figure created by render()
+
+                fig.savefig(
                     os.path.join(outdir, f"{feature}_within_cluster_normalized.pdf"),
                     bbox_inches="tight",
                     dpi=dpi,
-                    format="pdf"
                 )
-                # plt.savefig(
-                #     os.path.join(outdir, f"{feature}_within_cluster_normalized.svg"),
-                #     bbox_inches="tight",
-                #     dpi=dpi,
-                #     format="svg"
-                # )
-                plt.close()
+
+                if feature == "Sample":
+                    fig.savefig(
+                        os.path.join(outdir, f"{feature}_within_cluster_normalized.svg"),
+                        bbox_inches="tight",
+                        dpi=dpi,
+                    )
+
+                plt.close(fig)
+
             except Exception:
                 plt.close("all")
-
             # ---- RAW counts (within cluster) ----
             try:
                 sb = mp.StackBar(
@@ -336,19 +338,23 @@ class VizClustering:
                 cb.add_legends()
                 cb.render()
 
-                plt.savefig(
+                fig = plt.gcf()  # figura effettivamente renderizzata
+
+                fig.savefig(
                     os.path.join(outdir, f"{feature}_within_cluster_rawcounts.pdf"),
                     bbox_inches="tight",
                     dpi=dpi,
-                    format="pdf"
                 )
-                # plt.savefig(
-                #     os.path.join(outdir, f"{feature}_within_cluster_rawcounts.svg"),
-                #     bbox_inches="tight",
-                #     dpi=dpi,
-                #     format="svg"
-                # )
-                plt.close()
+
+                if feature == "Sample":
+                    fig.savefig(
+                        os.path.join(outdir, f"{feature}_within_cluster_rawcounts.svg"),
+                        bbox_inches="tight",
+                        dpi=dpi,
+                    )
+
+                plt.close(fig)
+
             except Exception:
                 plt.close("all")
 
@@ -384,14 +390,7 @@ class VizClustering:
                     format="pdf"
                 )
                 plt.close()
-                if feature == "Sample":
-                    plt.savefig(
-                        os.path.join(outdir, f"{feature}_within_feature_normalized.svg"),
-                        bbox_inches="tight",
-                        dpi=dpi,
-                        format="svg"
-                    )
-                plt.close()
+
             except Exception:
                 plt.close("all")
 
@@ -419,13 +418,8 @@ class VizClustering:
                     format="svg"
                 )
                 plt.close()
-                if feature == "Sample":
-                    plt.savefig(
-                        os.path.join(outdir, f"{feature}_within_feature_rawcounts.svg"),
-                        bbox_inches="tight",
-                        dpi=dpi,
-                    )
-                plt.close()
+
+
             except Exception:
                 plt.close("all")
         if "Cluster" in self.adata.obs.columns:

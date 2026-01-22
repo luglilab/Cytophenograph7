@@ -68,10 +68,10 @@ class Clustering(ClusteringUtilityMixin, ClusteringAlgorithmsMixin, ClusteringEx
         if self.batchbool:
             self._batch_correction()
         if self.runtime in ['Full', 'UMAP']:
-            self.log.info("Performing dimensionality reduction…")
+            self.log.info("Performing dimensionality reduction.")
             self._run_dimensionality_reduction()
         if self.runtime in ['Full', 'Clustering']:
-            self.log.info("Running clustering algorithm…")
+            self.log.info("Running clustering algorithm.")
             self._execute_clustering()
         self._update_results()
         self.log.info("Clustering analysis complete.")

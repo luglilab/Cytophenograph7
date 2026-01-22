@@ -40,7 +40,7 @@ class VizGeneral:
             plt.tight_layout()
             outp = os.path.join(dot_folder, f"Dotplot_{feature}.pdf")
             plt.savefig(outp, dpi=self.dpi, bbox_inches="tight", format="pdf")
-            plt.close()
+            plt.close("all")
 
         # ---- Extra dotplot for pheno_leiden if present ----
         if "pheno_leiden" in self.adata.obs.columns:
@@ -61,7 +61,7 @@ class VizGeneral:
             plt.tight_layout()
             outp = os.path.join(dot_folder, f"Dotplot_{self.tool}.pdf")
             plt.savefig(outp, dpi=self.dpi, bbox_inches="tight", format="pdf")
-            plt.close()
+            plt.close("all")
     def _build_color_mapping(self, feature: str) -> dict:
         """
         Returns a dict {level: color} for the given feature.
@@ -235,7 +235,7 @@ class VizGeneral:
             out_pdf = os.path.join(out_dir, f"{safe}.pdf")
             plt.grid(False)
             plt.savefig(out_pdf, dpi=dpi, bbox_inches="tight")
-            plt.close()
+            plt.close("all")
     def save_all_density_plot(self):
         density_plot_folder = os.path.join(self.output_folder, "DensityPlot")
         self.createdir(density_plot_folder)

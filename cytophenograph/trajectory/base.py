@@ -135,10 +135,10 @@ class TrajectoryBase:
 
     def seed_elastic_principal_graph(self, init_nodes_pos=None, init_edges=None, damping=0.75,
                                      pref_perc=50, n_neighbors=50, nb_pct=None):
-        input_data = self.adata.obsm[f"X_{self.dimensionality_reduction.lower()}"]
+        input_data = self.adata.obsm[f"X_{self.dimensionality_reduction}"]
         if nb_pct is not None:
             n_neighbors = int(np.around(input_data.shape[0] * nb_pct))
-        embedding = self.adata.obsm[f"X_{self.dimensionality_reduction.lower()}"]
+        embedding = self.adata.obsm[f"X_{self.dimensionality_reduction}"]
         clusters = np.array(self.adata.obs['pheno_leiden'])
         tmp = pd.DataFrame(embedding)
         tmp['cluster'] = clusters
@@ -195,7 +195,7 @@ class TrajectoryBase:
         return dict_branches
 
     def project_cells_to_epg(self):
-        input_data = self.adata.obsm[f"X_{self.dimensionality_reduction.lower()}"]
+        input_data = self.adata.obsm[f"X_{self.dimensionality_reduction}"]
         epg = self.adata.uns['epg']
         dict_nodes_pos = nx.get_node_attributes(epg, 'pos')
         nodes_pos = np.vstack([dict_nodes_pos[k] for k in dict_nodes_pos.keys()])
@@ -277,7 +277,7 @@ class TrajectoryBase:
             init_edges = np.array(list(epg.edges()))
             if (init_nodes_pos.shape[0] + incr_n_nodes) >= epg_n_nodes:
                 epg_n_nodes = init_nodes_pos.shape[0] + incr_n_nodes
-        input_data = self.adata.obsm[f"X_{self.dimensionality_reduction.lower()}"]
+        input_data = self.adata.obsm[f"X_{self.dimensionality_reduction}"]
         pg_obj = elpigraph.computeElasticPrincipalTree(input_data, NumNodes=epg_n_nodes,
                                                        Lambda=epg_lambda, Mu=epg_mu,
                                                        TrimmingRadius=epg_trimmingradius,
