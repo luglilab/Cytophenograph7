@@ -44,8 +44,16 @@ class VizClustering:
         M_z = (M - M.mean(axis=0)) / M.std(axis=0, ddof=0)
         M_z_clipped = M_z.clip(lower=-2.0, upper=2.0).fillna(0)
         # ----------------------------------------------------------------------
+        # 1. Calculate dimensions dynamically
+        #    Adjust multipliers (0.3, 0.2) if cells are still too small/big
+        calc_width = M_z_clipped.shape[1] * 0.3
+        calc_height = M_z_clipped.shape[0] * 0.2
+
+        # 2. Initialize Heatmap with these dimensions
         h = ma.Heatmap(
             M_z_clipped.values,
+            width=calc_width,  # This fixes the "canvas size" issue
+            height=calc_height,
             linewidth=0.5,
             cmap="RdBu_r",
             vmin=-2.0,
@@ -55,27 +63,35 @@ class VizClustering:
             label="Mean Expression\n       in group",
         )
         # ----------------------------------------------------------------------
-        h.add_left(mp.Labels(M_z_clipped.index.astype(str), size=9))
+        h.add_left(mp.Labels(M_z_clipped.index.astype(str), size=10))
         h.add_dendrogram("left", method="complete", metric="correlation")
         h.add_dendrogram("top", method="complete", metric="correlation")
         # ----------------------------------------------------------------------
-        h.add_bottom(mp.Labels(M_z_clipped.columns.astype(str)), pad=0.10,size=9)
+        h.add_bottom(mp.Labels(M_z_clipped.columns.astype(str)), pad=0.10, size=10)
         h.add_legends(box_padding=2, stack_size=4)
-        # --- 7. render ------------------------------------------------------------
+
+        # --- REMOVED WhiteBoard BLOCK HERE ---
+
+        # 3. Render directly
         h.render()
+
         # ----------------------------------------------------------------------
         outfile = os.path.join(self.matrixplot_folder, f"{file_prefix}.pdf")
-        h.save(outfile,
-               bbox_inches="tight")
+        h.save(outfile, bbox_inches="tight")
+
         outfile = os.path.join(self.matrixplot_folder, f"{file_prefix}.svg")
-        h.save(outfile,
-               bbox_inches="tight")
+        h.save(outfile, bbox_inches="tight",format="svg")
+
+        # ----------------------------------------------------------------------
+        # REPEAT FOR SECOND PLOT
         # ----------------------------------------------------------------------
         M_scaled = (M - M.min()) / (M.max() - M.min())
         M_scaled = M_scaled.fillna(0.0)
-        # ----------------------------------------------------------------------
+
         h = ma.Heatmap(
             M_scaled.values,
+            width=calc_width,  # Apply same calculated width
+            height=calc_height,  # Apply same calculated height
             linewidth=0.5,
             cmap="Blues",
             vmin=0,
@@ -85,19 +101,17 @@ class VizClustering:
             label="Column scaled\nexpression",
         )
         # ----------------------------------------------------------------------
-        h.add_left(mp.Labels(M_z_clipped.index.astype(str), size=9))
+        h.add_left(mp.Labels(M_z_clipped.index.astype(str), size=12))
         h.add_dendrogram("left", method="average", metric="euclidean")
         h.add_dendrogram("top", method="average", metric="euclidean")
         # ----------------------------------------------------------------------
-        h.add_bottom(mp.Labels(M_scaled.columns.astype(str)), pad=0.10, size=9)
-        # ----------------------------------------------------------------------
+        h.add_bottom(mp.Labels(M_scaled.columns.astype(str)), pad=0.10)
         h.add_legends(box_padding=2, stack_size=4)
         # ----------------------------------------------------------------------
         h.render()
         # ----------------------------------------------------------------------
         outfile = os.path.join(self.matrixplot_folder, f"{file_prefix}_column_scaled_expression.pdf")
-        h.save(outfile,
-               bbox_inches="tight")
+        h.save(outfile, bbox_inches="tight")
 
     # ------------------------------------------------------------------
     # COLOR HELPERS (palettes from PaletteClass import *)
@@ -194,12 +208,6 @@ class VizClustering:
         For each categorical feature in adata.obs (excluding groupby), create:
           - Normalized within-cluster (row-normalized) + raw counts (Y=clusters)
           - Normalized within-feature (col-normalized) + raw counts (Y=feature levels)
-
-        Robust against dendrogram crashes:
-          - uses observed=True to avoid zero-only combinations
-          - removes unused categories
-          - drops all-zero rows/cols
-          - adds dendrogram only when >=2 items and matrix is finite
         """
         if getattr(self, "runtime", None) == "UMAP":
             return
@@ -222,7 +230,7 @@ class VizClustering:
             if feature in {groupby, "pheno_leiden"}:
                 continue
 
-                # EXCLUDE if feature values are identical to Cluster or pheno_leiden
+            # EXCLUDE if feature values are identical to Cluster or pheno_leiden
             if self.adata.obs[feature].astype(str).equals(self.adata.obs[groupby].astype(str)):
                 continue
 
@@ -248,10 +256,10 @@ class VizClustering:
                 .unstack(fill_value=0)
             )
 
-            # Drop all-zero rows/cols (dendrogram hates degenerate input)
+            # Drop all-zero rows/cols
             counts = counts.loc[counts.sum(axis=1) > 0, counts.sum(axis=0) > 0]
 
-            # If too small after cleanup, skip (dendrogram needs >=2; also plots become trivial)
+            # If too small after cleanup, skip
             if counts.shape[0] < 2 or counts.shape[1] < 2:
                 continue
 
@@ -267,20 +275,38 @@ class VizClustering:
             # Colors
             fmap = self._build_color_mapping(feature)
             fcols = self._colors_in_order(counts_safe.columns, fmap)
-
-            # clusters palette: align by 'Cluster' categories, but the uns colors likely are for pheno_leiden
-            # If you store colors in adata.uns["pheno_leiden_colors"], use groupby="pheno_leiden"
-            # If you store colors in adata.uns["Cluster_colors"], set that accordingly.
             ccols = self._cluster_color_list(counts_safe.index, groupby="pheno_leiden")
 
             outdir = os.path.join(self.FREQUENCY_folder, feature)
             self.createdir(outdir)
 
+            # ------------------------------------------------------------
+            # DYNAMIC LEGEND CALCULATION
+            # ------------------------------------------------------------
+            def get_legend_params(n_items):
+                """Helper to scale columns and font size"""
+                if n_items <= 10:
+                    return 1, 10  # 1 col, size 10
+                elif n_items <= 20:
+                    return 2, 9  # 2 cols, size 9
+                elif n_items <= 30:
+                    return 3, 8  # 3 cols, size 8
+                else:
+                    return 4, 7  # 4 cols, size 7 (max)
+
+            # Params for plots where legend is Feature Levels (e.g. CD4, CD8...)
+            n_feats = len(counts_safe.columns)
+            feat_ncol, feat_fsize = get_legend_params(n_feats)
+
+            # Params for plots where legend is Clusters (e.g. C1, C2...)
+            n_clusts = len(counts_safe.index)
+            clust_ncol, clust_fsize = get_legend_params(n_clusts)
+            # ------------------------------------------------------------
+
             # ============================================================
-            # NORMAL (Y = clusters) - normalized + raw counts
+            # NORMAL (Y = clusters) - Legend shows FEATURE LEVELS
             # ============================================================
 
-            # ---- Normalized (within cluster) ----
             # ---- Normalized (within cluster) ----
             try:
                 sb = mp.StackBar(
@@ -290,7 +316,8 @@ class VizClustering:
                     width=0.8,
                     linewidth=0,
                     value_size=1,
-                    legend_kws=dict(title=feature, ncol=2),
+                    # UPDATED LEGEND KWS
+                    legend_kws=dict(title=feature, ncol=feat_ncol, fontsize=feat_fsize),
                 )
                 cb = ma.ClusterBoard(row_prop.values, width=5, height=5, margin=0.2)
                 cb.add_layer(sb)
@@ -302,25 +329,17 @@ class VizClustering:
                 cb.add_legends()
                 cb.render()
 
-                fig = plt.gcf()  # grab the current figure created by render()
-
-                fig.savefig(
-                    os.path.join(outdir, f"{feature}_within_cluster_normalized.pdf"),
-                    bbox_inches="tight",
-                    dpi=dpi,
-                )
-
+                fig = plt.gcf()
+                fig.savefig(os.path.join(outdir, f"{feature}_within_cluster_normalized.pdf"),
+                            bbox_inches="tight", dpi=dpi)
                 if feature == "Sample":
-                    fig.savefig(
-                        os.path.join(outdir, f"{feature}_within_cluster_normalized.svg"),
-                        bbox_inches="tight",
-                        dpi=dpi,
-                    )
-
+                    fig.savefig(os.path.join(outdir, f"{feature}_within_cluster_normalized.svg"),
+                                bbox_inches="tight", dpi=dpi, format="svg")
                 plt.close(fig)
 
             except Exception:
                 plt.close("all")
+
             # ---- RAW counts (within cluster) ----
             try:
                 sb = mp.StackBar(
@@ -330,7 +349,8 @@ class VizClustering:
                     width=0.8,
                     linewidth=0,
                     value_size=1,
-                    legend_kws=dict(title=feature, ncol=2),
+                    # UPDATED LEGEND KWS
+                    legend_kws=dict(title=feature, ncol=feat_ncol, fontsize=feat_fsize),
                 )
                 cb = ma.ClusterBoard(counts_safe.values, width=5, height=5, margin=0.2)
                 cb.add_layer(sb)
@@ -338,28 +358,19 @@ class VizClustering:
                 cb.add_legends()
                 cb.render()
 
-                fig = plt.gcf()  # figura effettivamente renderizzata
-
-                fig.savefig(
-                    os.path.join(outdir, f"{feature}_within_cluster_rawcounts.pdf"),
-                    bbox_inches="tight",
-                    dpi=dpi,
-                )
-
+                fig = plt.gcf()
+                fig.savefig(os.path.join(outdir, f"{feature}_within_cluster_rawcounts.pdf"),
+                            bbox_inches="tight", dpi=dpi)
                 if feature == "Sample":
-                    fig.savefig(
-                        os.path.join(outdir, f"{feature}_within_cluster_rawcounts.svg"),
-                        bbox_inches="tight",
-                        dpi=dpi,
-                    )
-
+                    fig.savefig(os.path.join(outdir, f"{feature}_within_cluster_rawcounts.svg"),
+                                bbox_inches="tight", dpi=dpi, format="svg")
                 plt.close(fig)
 
             except Exception:
                 plt.close("all")
 
             # ============================================================
-            # INVERTED (Y = feature levels) - normalized + raw counts
+            # INVERTED (Y = feature levels) - Legend shows CLUSTERS
             # ============================================================
 
             # ---- Normalized (within feature) ----
@@ -371,7 +382,9 @@ class VizClustering:
                     width=0.8,
                     linewidth=0,
                     value_size=1,
-                    legend_kws=dict(title=groupby, ncol=2, columnspacing=1.0, handletextpad=0.4),
+                    # UPDATED LEGEND KWS
+                    legend_kws=dict(title=groupby, ncol=clust_ncol, fontsize=clust_fsize,
+                                    columnspacing=1.0, handletextpad=0.4),
                 )
                 cb = ma.ClusterBoard(col_prop.T.values, width=5, height=5, margin=0.2)
                 cb.add_layer(sb)
@@ -382,13 +395,8 @@ class VizClustering:
 
                 cb.add_legends()
                 cb.render()
-
-                plt.savefig(
-                    os.path.join(outdir, f"{feature}_within_feature_normalized.pdf"),
-                    bbox_inches="tight",
-                    dpi=dpi,
-                    format="pdf"
-                )
+                plt.savefig(os.path.join(outdir, f"{feature}_within_feature_normalized.pdf"),
+                            bbox_inches="tight", dpi=dpi, format="pdf")
                 plt.close()
 
             except Exception:
@@ -403,25 +411,22 @@ class VizClustering:
                     width=0.8,
                     linewidth=0,
                     value_size=1,
-                    legend_kws=dict(title=groupby, ncol=2, columnspacing=1.0, handletextpad=0.4),
+                    # UPDATED LEGEND KWS
+                    legend_kws=dict(title=groupby, ncol=clust_ncol, fontsize=clust_fsize,
+                                    columnspacing=1.0, handletextpad=0.4),
                 )
                 cb = ma.ClusterBoard(counts_safe.T.values, width=5, height=5, margin=0.2)
                 cb.add_layer(sb)
                 cb.add_left(mp.Labels(counts_safe.columns.astype(str)), size=0.5, pad=0.2)
                 cb.add_legends()
                 cb.render()
-
-                plt.savefig(
-                    os.path.join(outdir, f"{feature}_within_feature_rawcounts.pdf"),
-                    bbox_inches="tight",
-                    dpi=dpi,
-                    format="svg"
-                )
+                plt.savefig(os.path.join(outdir, f"{feature}_within_feature_rawcounts.pdf"),
+                            bbox_inches="tight", dpi=dpi, format="pdf")  # Fixed format to pdf to match filename
                 plt.close()
-
 
             except Exception:
                 plt.close("all")
+
         if "Cluster" in self.adata.obs.columns:
             del self.adata.obs["Cluster"]
 
