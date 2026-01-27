@@ -67,7 +67,7 @@ class VizClustering:
         h.add_dendrogram("left", method="complete", metric="correlation")
         h.add_dendrogram("top", method="complete", metric="correlation")
         # ----------------------------------------------------------------------
-        h.add_bottom(mp.Labels(M_z_clipped.columns.astype(str)), pad=0.10, size=10)
+        h.add_bottom(mp.Labels(M_z_clipped.columns.astype(str)), pad=0.10)
         h.add_legends(box_padding=2, stack_size=4)
 
         # --- REMOVED WhiteBoard BLOCK HERE ---
@@ -80,7 +80,7 @@ class VizClustering:
         h.save(outfile, bbox_inches="tight")
 
         outfile = os.path.join(self.matrixplot_folder, f"{file_prefix}.svg")
-        h.save(outfile, bbox_inches="tight",format="svg")
+        h.save(outfile, bbox_inches="tight",format="svg",dpi="figure")
 
         # ----------------------------------------------------------------------
         # REPEAT FOR SECOND PLOT
@@ -101,7 +101,7 @@ class VizClustering:
             label="Column scaled\nexpression",
         )
         # ----------------------------------------------------------------------
-        h.add_left(mp.Labels(M_z_clipped.index.astype(str), size=12))
+        h.add_left(mp.Labels(M_scaled.index.astype(str), size=10))
         h.add_dendrogram("left", method="average", metric="euclidean")
         h.add_dendrogram("top", method="average", metric="euclidean")
         # ----------------------------------------------------------------------
