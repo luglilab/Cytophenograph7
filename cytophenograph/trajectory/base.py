@@ -35,7 +35,7 @@ class TrajectoryBase:
         self.typeclustering = tool
         self.runtime = runtime
         self.analysis_name = analysis_name
-        self.figsize = (5, 5)
+        self.figsize = (7, 5)
         self.palette = self._categorical_palette(int(self.adata.obs["pheno_leiden"].nunique()),
                                                  kind="cluster")
         self.feattoplot = feattoplot

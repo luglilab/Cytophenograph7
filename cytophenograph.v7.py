@@ -18,7 +18,7 @@ def parse_arguments():
     """
     parser = optparse.OptionParser(
         usage='python ./Cytophenograph/cytophenograph.v7.py [options]',
-        version='7.0'
+        version='7.2'
     )
     parser.add_option('-a', action="store_true", dest="arcsin", default=False,
                       help='Perform arcsinh scaling on data.')

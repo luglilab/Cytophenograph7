@@ -396,6 +396,7 @@ class TrajectoryViz(TrajectoryBase):
             df_plot[ann] = dict_ann[ann]
 
         df_plot_shuf = df_plot.sample(frac=1, random_state=100).copy()
+        point_size = max(1.0, min(dot_size, 60000.0 / max(len(df_plot_shuf), 1)))
 
         # scale ONLY var-based annotations to [0,1]
         if var_anns:
@@ -483,6 +484,7 @@ class TrajectoryViz(TrajectoryBase):
                 palette_key = f"{ann}_colors"
                 pal = self.adata.uns[palette_key]  # safe due to precheck
 
+                collection_start = len(ax_i.collections)
                 sns.scatterplot(
                     ax=ax_i,
                     x="FlatTree1",
@@ -492,9 +494,11 @@ class TrajectoryViz(TrajectoryBase):
                     data=df_plot_shuf,
                     alpha=alpha,
                     linewidth=0,
-                    s=dot_size,
+                    s=point_size,
                     palette=pal,
                 )
+                for collection in ax_i.collections[collection_start:]:
+                    collection.set_rasterized(True)
                 handles, labels = ax_i.get_legend_handles_labels()
                 ax_i.legend(
                     handles=handles,
@@ -513,7 +517,9 @@ class TrajectoryViz(TrajectoryBase):
                     c=df_plot_shuf[ann],
                     cmap="viridis",
                     alpha=alpha,
-                    s=dot_size,
+                    s=point_size,
+                    linewidths=0,
+                    rasterized=True,
                 )
                 cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.02, fraction=0.05, aspect=40)
                 cbar.solids.set_edgecolor("face")
@@ -536,7 +542,9 @@ class TrajectoryViz(TrajectoryBase):
                     vmax=vmax_i,
                     alpha=alpha,
                     cmap=cmap,
-                    s=dot_size,
+                    s=point_size,
+                    linewidths=0,
+                    rasterized=True,
                 )
                 cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.02, fraction=0.05, aspect=40)
                 cbar.solids.set_edgecolor("face")
@@ -560,7 +568,8 @@ class TrajectoryViz(TrajectoryBase):
             for edge_i in flat_tree.edges():
                 try:
                     branch_i_pos = np.array([ft_node_pos[n] for n in edge_i])
-                    ax_i.plot(branch_i_pos[:, 0], branch_i_pos[:, 1], c="black", alpha=0.8)
+                    ax_i.plot(branch_i_pos[:, 0], branch_i_pos[:, 1], c="#263238", alpha=0.9,
+                              linewidth=1.5, zorder=4)
                 except Exception:
                     continue
 
@@ -573,8 +582,11 @@ class TrajectoryViz(TrajectoryBase):
                         ft_node_label.get(node_i, str(node_i)),
                         color="black",
                         fontsize=1 * plt.rcParams["font.size"],
+                        fontweight="bold",
+                        bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.8, "pad": 1.2},
                         ha="left",
                         va="bottom",
+                        zorder=5,
                     )
                 except Exception:
                     continue
@@ -583,14 +595,15 @@ class TrajectoryViz(TrajectoryBase):
             ax_i.locator_params(axis="y", nbins=5)
             ax_i.tick_params(axis="x", pad=3, labelsize=9)
             ax_i.tick_params(axis="y", pad=3, labelsize=9)
-            ax_i.set_title(f"Color: {ann}", fontsize=14, fontweight="bold")
+            ax_i.set_title(f"Color: {ann}", fontsize=13, fontweight="bold")
+            ax_i.set_aspect("equal", adjustable="datalim")
 
         # ----------------------------
         # save
         # ----------------------------
         plt.tight_layout(pad=pad, h_pad=h_pad, w_pad=w_pad)
         fig_name_use = fig_name or f"{self.analysis_name}_{root}_{valid_color[0]}.pdf"
-        plt.savefig(os.path.join(fig_path, fig_name_use), pad_inches=1, bbox_inches="tight", dpi=100)
+        plt.savefig(os.path.join(fig_path, fig_name_use), pad_inches=0.15, bbox_inches="tight", dpi=300)
         plt.close(fig)
 
     def plot_stream_sc_all(self):
@@ -693,6 +706,7 @@ class TrajectoryViz(TrajectoryBase):
             df_plot[ann] = dict_ann[ann]
 
         df_plot_shuf = df_plot.sample(frac=1, random_state=100).copy()
+        point_size = max(1.0, min(dot_size, 60000.0 / max(len(df_plot_shuf), 1)))
 
         # scale ONLY var-based annotations to [0,1]
         if var_anns:
@@ -759,6 +773,7 @@ class TrajectoryViz(TrajectoryBase):
                     plt.close(fig)
                     continue
 
+                collection_start = len(ax_i.collections)
                 sns.scatterplot(
                     ax=ax_i,
                     x="pseudotime",
@@ -768,9 +783,11 @@ class TrajectoryViz(TrajectoryBase):
                     data=df_plot_shuf,
                     alpha=alpha,
                     linewidth=0,
-                    s=dot_size,
+                    s=point_size,
                     palette=pal,
                 )
+                for collection in ax_i.collections[collection_start:]:
+                    collection.set_rasterized(True)
                 handles, labels = ax_i.get_legend_handles_labels()
                 ax_i.legend(
                     handles=handles,
@@ -791,7 +808,9 @@ class TrajectoryViz(TrajectoryBase):
                     c=df_plot_shuf[ann],
                     cmap="viridis",
                     alpha=alpha,
-                    s=dot_size,
+                    s=point_size,
+                    linewidths=0,
+                    rasterized=True,
                 )
                 cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.02, fraction=0.05, aspect=40)
                 cbar.solids.set_edgecolor("face")
@@ -812,7 +831,9 @@ class TrajectoryViz(TrajectoryBase):
                     vmax=vmax_i,
                     cmap="turbo",
                     alpha=alpha,
-                    s=dot_size,
+                    s=point_size,
+                    linewidths=0,
+                    rasterized=True,
                 )
                 cbar = plt.colorbar(sc_i, ax=ax_i, pad=0.02, fraction=0.05, aspect=40)
                 cbar.solids.set_edgecolor("face")
@@ -841,6 +862,8 @@ class TrajectoryViz(TrajectoryBase):
                             bi.iloc[[ii, ii + 1], 1],
                             c="#767070",
                             alpha=0.8,
+                            linewidth=1.4,
+                            zorder=4,
                         )
                     else:
                         ax_i.plot(
@@ -848,6 +871,8 @@ class TrajectoryViz(TrajectoryBase):
                             bi.iloc[[ii, ii + 1], 1],
                             c="black",
                             alpha=1,
+                            linewidth=1.5,
+                            zorder=4,
                         )
 
             # overlay node labels
@@ -858,27 +883,30 @@ class TrajectoryViz(TrajectoryBase):
                         stream_nodes[node_i][1],
                         ft_node_label[node_i],
                         color="black",
-                        fontsize=0.9 * plt.rcParams["font.size"],
+                        fontsize=9,
+                        fontweight="bold",
+                        bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.8, "pad": 1.2},
                         ha="left",
                         va="bottom",
+                        zorder=5,
                     )
                 except Exception:
                     continue
 
             # style
-            ax_i.set_xlabel("pseudotime", labelpad=2)
+            ax_i.set_xlabel("Pseudotime", labelpad=5)
             ax_i.spines["left"].set_visible(False)
             ax_i.spines["right"].set_visible(False)
             ax_i.spines["top"].set_visible(False)
             ax_i.get_yaxis().set_visible(False)
             ax_i.locator_params(axis="x", nbins=8)
-            ax_i.tick_params(axis="x", pad=-1)
-            ax_i.set_title(ann)
+            ax_i.tick_params(axis="x", pad=3, labelsize=9)
+            ax_i.set_title(ann, fontsize=13, fontweight="bold")
             plt.tight_layout(pad=pad, h_pad=h_pad, w_pad=w_pad)
 
             # save
             fn = fig_name or f"{root}_{ann}.pdf"
-            plt.savefig(os.path.join(fig_path, fn), pad_inches=1, bbox_inches="tight", dpi=100)
+            plt.savefig(os.path.join(fig_path, fn), pad_inches=0.15, bbox_inches="tight", dpi=300)
             plt.close(fig)
 
 # plot_stream_sc --> plot_stream_sc_all
