@@ -37,13 +37,15 @@ For a tested configuration on Linux and macOS, run the helper script included in
 the repository:
 
 ```bash
-bash setup_cytophenograph7.sh
-conda activate Cytophenograph7.1
+bash setup_cytophenograph7.sh Cytophenograph7.2
+conda activate Cytophenograph7.2
 ```
 
-The script configures the required conda channels, creates the
-`Cytophenograph7.1` environment, and installs all Python/R dependencies used in
-the pipeline.
+The optional argument sets the environment name. The default is
+`Cytophenograph7.2`. The script creates the environment with local channel
+options and does not change the user's global Conda configuration. It stops if
+the environment name already exists. The script installs Python dependencies;
+FlowSOM's optional Bioconductor dependencies must be installed separately.
 
 ### Option 2 – manual conda installation (Linux)
 
@@ -51,19 +53,17 @@ If you prefer a manual setup, follow the steps below (they mirror the script but
 allow customisation):
 
 ```bash
-conda config --add channels defaults
-conda config --add channels bioconda
-conda config --add channels conda-forge
-conda config --set channel_priority strict
+conda create --name Cytophenograph7.2 --override-channels \
+  -c conda-forge -c bioconda python=3.11 hnswlib pyarrow s_gd2 -y
+conda activate Cytophenograph7.2
 
-conda create --name Cytophenograph7 python=3.11 hnswlib -y
-conda activate Cytophenograph7
-
-conda install -c conda-forge pyarrow -y
 pip install fcsy fasttreeshap==0.1.6 elpigraph-python==0.3.2 phenograph
 pip install marsilea==0.5.6 flowsom==0.2.2 openpyxl pacmap==0.8.0 pypdf==6.1.1
-pip install harmonypy==0.0.10 pyVIA==0.2.4 anndata==0.10.8 scikit-image==0.24.0
-pip install scipy==1.11.4 dask==2024.10.0
+pip install harmonypy==0.0.10 pyVIA==0.2.4 anndata==0.11.4 scanpy==1.10.3
+pip install scikit-image==0.24.0 scipy==1.13.1 dask==2024.10.0 scprep==1.2.3
+pip install shap==0.46.0
+pip install numpy==1.26.4 pandas==2.0.3 xarray==2024.3.0
+pip install soupsieve==3.0.2
 ```
 
 > **Note**: FlowSOM relies on Bioconductor packages. If you plan to run the
@@ -72,24 +72,7 @@ pip install scipy==1.11.4 dask==2024.10.0
 
 ### Option 3 – manual conda installation (macOS)
 
-On macOS (tested on 10.15.7), the same steps apply. Replace the environment name
-if desired, and install dependencies as above:
-
-```bash
-conda config --add channels defaults
-conda config --add channels bioconda
-conda config --add channels conda-forge
-conda config --set channel_priority strict
-
-conda create --name Cytophenograph7 python=3.11 hnswlib -y
-conda activate Cytophenograph7
-
-conda install -c conda-forge pyarrow -y
-pip install fcsy fasttreeshap==0.1.6 elpigraph-python==0.3.2 phenograph
-pip install marsilea==0.5.6 flowsom==0.2.2 openpyxl pacmap==0.8.0 pypdf==6.1.1
-pip install harmonypy==0.0.10 pyVIA==0.2.4 anndata==0.10.8 scikit-image==0.24.0
-pip install scipy==1.11.4 dask==2024.10.0
-```
+On macOS, use the same commands as Linux. Change the environment name if needed.
 
 ## Running the pipeline
 

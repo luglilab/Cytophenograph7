@@ -1,7 +1,7 @@
 _libgcc_mutex==0.1
 _openmp_mutex==4.5
 _r-mutex==1.0.1
-anndata==0.10.8
+anndata==0.11.4
 argcomplete==3.5.1
 array-api-compat==1.9
 beautifulsoup4==4.12.3
@@ -387,7 +387,7 @@ s-gd2==1.8.1
 scanpy==1.10.3
 scikit-image==0.24.0
 scikit-learn==1.5.2
-scipy==1.11.4
+scipy==1.13.1
 scprep==1.2.3
 seaborn==0.13.2
 session-info==1.0.0
@@ -397,7 +397,7 @@ shapely==2.0.6
 six==1.16.0
 slicer==0.0.8
 smart-open==7.0.5
-soupsieve==2.6
+soupsieve==3.0.2
 sqlite==3.45.3
 statsmodels==0.14.4
 stdlib-list==0.11.0
@@ -423,7 +423,7 @@ webencodings==0.5.1
 wget==3.2
 wheel==0.44.0
 wrapt==1.16.0
-xarray==2024.7.0
+xarray==2024.3.0
 xmltodict==0.14.2
 xorg-libxau==1.0.11
 xorg-libxdmcp==1.1.5
