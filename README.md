@@ -44,8 +44,8 @@ conda activate Cytophenograph7.2
 The optional argument sets the environment name. The default is
 `Cytophenograph7.2`. The script creates the environment with local channel
 options and does not change the user's global Conda configuration. It stops if
-the environment name already exists. The script installs Python dependencies;
-FlowSOM's optional Bioconductor dependencies must be installed separately.
+the environment name already exists. The script installs the Python FlowSOM
+package and does not require R or Bioconductor.
 
 ### Option 2 – manual conda installation (Linux)
 
@@ -54,7 +54,7 @@ allow customisation):
 
 ```bash
 conda create --name Cytophenograph7.2 --override-channels \
-  -c conda-forge -c bioconda python=3.11 hnswlib pyarrow s_gd2 -y
+  -c conda-forge python=3.11 hnswlib pyarrow s_gd2 -y
 conda activate Cytophenograph7.2
 
 pip install fcsy fasttreeshap==0.1.6 elpigraph-python==0.3.2 phenograph
@@ -65,10 +65,6 @@ pip install shap==0.46.0
 pip install numpy==1.26.4 pandas==2.0.3 xarray==2024.3.0
 pip install soupsieve==3.0.2
 ```
-
-> **Note**: FlowSOM relies on Bioconductor packages. If you plan to run the
-> FlowSOM backend, ensure that `bioconductor-flowai`, `bioconductor-flowsom`, and
-> their dependencies are available in your environment (install via conda/bioconda).
 
 ### Option 3 – manual conda installation (macOS)
 
@@ -162,11 +158,8 @@ Inside the container execute the same commands as shown above (paths change to
 
 ## Troubleshooting
 
-- Some Bioconductor packages still expect `scipy < 1.5`. When installing
-  FlowSOM-related dependencies you may encounter warnings about version pinning;
-  they can usually be ignored if the installation completes successfully.
-- If `conda` reports missing Bioconductor packages, ensure the `bioconda` channel
-  is enabled and channel priority is set to `strict`.
+- FlowSOM uses its Python package (`flowsom==0.2.2`); this pipeline does not need
+  R or Bioconductor packages.
 
 For questions or contributions, please open an issue on the repository.
 
