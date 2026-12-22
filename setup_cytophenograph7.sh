@@ -23,7 +23,7 @@ fi
 
 echo "🔧 Creating environment: $ENV_NAME"
 conda create --yes --name "$ENV_NAME" --override-channels \
-    -c conda-forge -c bioconda python=3.11 hnswlib pyarrow s_gd2
+    -c conda-forge python=3.11 hnswlib pyarrow s_gd2
 
 echo "🔧 Installing Cytophenograph dependencies..."
 conda run -n "$ENV_NAME" python -m pip install \
